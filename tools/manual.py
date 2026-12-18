@@ -2,7 +2,10 @@
 import sys, base64, pathlib
 from playwright.sync_api import sync_playwright
 S=pathlib.Path(sys.argv[1]); OUT=sys.argv[2]; R=pathlib.Path(__file__).resolve().parent.parent; V=[l for l in open(R/'CMakeLists.txt') if l.startswith('project(')][0].split('VERSION ')[1].split(')')[0]
-b=lambda p:base64.b64encode(open(p,'rb').read()).decode(); img=lambda n:f'data:image/png;base64,{b(S/(n+".png"))}'; AC='#55f0dc'; BC=b(next(S.glob('BarlowCondensed*.ttf'),R/'assets/plugin/Poppins-Bold.ttf'))
+b=lambda p:base64.b64encode(open(p,'rb').read()).decode(); J=lambda n:S/(n+'.jpg')
+from PIL import Image
+for f in S.glob('*.png'): Image.open(f).convert('RGB').save(f.with_suffix('.jpg'),quality=90)      # captures du programme de rendu
+img=lambda n:f'data:image/jpeg;base64,{b(J(n))}'; AC='#55f0dc'; BC=b(next(S.glob('BarlowCondensed*.ttf'),R/'assets/plugin/Poppins-Bold.ttf'))
 F=''.join(f"@font-face{{font-family:P;font-weight:{w};src:url(data:font/ttf;base64,{b(R/'assets/plugin'/('Poppins-'+n+'.ttf'))})}}" for n,w in(('Light',300),('Medium',500),('Bold',700)))
 logo=f'data:image/svg+xml;base64,{b(R/"assets/plugin/NineHandsLogoWhite.svg")}'
 def scr(n): return f'<div class="scr" style="background-image:url({img(n)})"></div>'
