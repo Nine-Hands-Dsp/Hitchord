@@ -124,6 +124,20 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "Toy Box","KEYS","sound=67,reverb=1,reverbamt=0.25,human=0.3" },
         { "Haunted Nursery","KEYS","sound=67,scale=1,key=9,reverb=7,reverbamt=0.4,delay=2,delayamt=0.25,tape=3,tapeamt=0.4,human=0.4" },
         { "Bar At Closing Time","KEYS","sound=68,scale=1,key=0,reverb=1,reverbamt=0.2,tape=2,tapeamt=0.3,human=0.4,joymode=1" },
+        { "Iron Wall","ANALOG","sound=69,scale=1,key=2,reverb=1,reverbamt=0.2,bass=1" },
+        { "Reese Ritual","ANALOG","sound=70,scale=1,key=5,reverb=5,reverbamt=0.3,bass=1,vlead=1" },
+        { "Torn Signal","ANALOG","sound=71,scale=1,key=9,delay=2,delayamt=0.2,reverb=2,reverbamt=0.25,bass=1" },
+        { "Acid Vespers","ANALOG","sound=72,scale=1,key=2,reverb=8,reverbamt=0.3,bass=1,vlead=1" },
+        { "Growling Dark","ANALOG","sound=73,scale=1,key=4,reverb=1,reverbamt=0.2,bass=1" },
+        { "Magma Fanfare","ANALOG","sound=74,scale=1,key=7,reverb=2,reverbamt=0.3,bass=1" },
+        { "Monks On Fire","ANALOG","sound=75,scale=1,key=2,reverb=8,reverbamt=0.35,vlead=1,spread=1" },
+        { "Sludge March","ANALOG","sound=76,scale=1,key=0,octave=1,reverb=1,reverbamt=0.15,bass=1" },
+        { "Overheated","ANALOG","sound=77,scale=1,key=10,reverb=5,reverbamt=0.3,bass=1,vlead=1" },
+        { "Black Sunrise","ANALOG","sound=78,scale=1,key=2,reverb=8,reverbamt=0.35,bass=1,vlead=1" },
+        { "Attic Toys","KEYS","sound=79,scale=1,key=9,reverb=1,reverbamt=0.25,human=0.4" },
+        { "Winding Down","KEYS","sound=80,mode=4,arppat=2,arprate=3,reverb=7,reverbamt=0.35,bpm=76,human=0.3" },
+        { "Crushed Nursery","KEYS","sound=81,scale=1,key=2,reverb=2,reverbamt=0.25,delay=2,delayamt=0.2,human=0.3" },
+        { "Doll House","KEYS","sound=82,scale=1,key=0,reverb=8,reverbamt=0.35,tape=3,tapeamt=0.35,human=0.4" },
         { "Init","INIT","sound=0" } };
     return p;
 }

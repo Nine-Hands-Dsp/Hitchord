@@ -1,5 +1,13 @@
 # Changelog Hitchord
 
+## 1.3.0 - 18 decembre 2026
+Demande : « les sons synthe ne sont pas assez types et epais, pour les sons satures ajoute en d'autres, pareil pour le toy piano ».
+- Moteur analogique epaissi : jusqu'a 12 oscillateurs par note (paires multiples desaccordees), synchronisation d'oscillateur, reinjection dans le filtre (grondement), ensemble a lignes a retard, saturation d'accord en deux etages avec graves a part, poids vers 190 Hz et presence vers 2,3 kHz.
+- Les 14 sons ANALOG de la 1.2.0 sont repris : filtre plus resonant et plus ouvert, plus de sub, plus de largeur. Un projet qui les utilise sonnera donc autrement.
+- 10 sons satures de plus : Iron Wall, Reese Choir, Torn Sync, Acid Cathedral, Growler, Magma Brass, Fuzz Monks, Sludge, Overheat, Black Sun.
+- Toy Piano refait : partiels metalliques bien plus forts, mecanique et caisse en bois, accord plus approximatif. 4 variantes : Broken Toy (tiges qui frisent), Music Box, Crushed Toy (sature), Haunted Toy.
+- 14 presets de plus.
+
 ## 1.2.0 - 18 decembre 2026
 Demande : « je veux plus de sons synthe type Moog, des grosses nappes epaisses et d'autres idem mais legerement sature [...] ajouter un piano toy et piano droit legerement desaccorde. prends des sons de grande qualite ».
 - Nouveau moteur analogique (Analog.h) : jusqu'a 8 oscillateurs par note avec derive lente, filtre en echelle 24 dB non lineaire par canal, frequence double, variations d'une note a l'autre.

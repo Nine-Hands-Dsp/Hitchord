@@ -41,60 +41,111 @@ struct HalfBand                                                               //
 
 struct AnalogVoice
 {
-    float ph[8] {}, dr[8] {}, dv[8] {}, tol = 0, fOld = -1, dcx[2] {}, dcy[2] {}, lp[2] {}; Ladder lad[2]; HalfBand hb[2];
+    static constexpr int maxO = 16;
+    float ph[maxO] {}, dr[maxO] {}, dv[maxO] {}, tol = 0, fOld = -1, dcx[2] {}, dcy[2] {}, lp[2] {}, fbk[2] {}; Ladder lad[2]; HalfBand hb[2];
     void start (bool soft, Rng& rng)
     {
         for (auto& x : ph) x = 0.5f + 0.5f * rng();                           // oscillateurs libres : jamais la meme attaque
         for (auto& x : dr) x = rng() * 1.6f; tol = rng(); fOld = -1; if (soft) return;
-        for (int c = 0; c < 2; ++c) { lad[c].clear(); hb[c].clear(); dcx[c] = dcy[c] = lp[c] = 0; }
+        for (int c = 0; c < 2; ++c) { lad[c].clear(); hb[c].clear(); dcx[c] = dcy[c] = lp[c] = fbk[c] = 0; }
     }
     static float wave (Wave w, float& ph, float dt, float pw)
     {
         ph += dt; if (ph >= 1.0f) ph -= 1.0f;
         if (w == wSaw) { const float x = 2.0f * ph - 1.0f - blep (ph, dt); return x - 0.13f * (x * x - 0.3333f); }
         if (w == wSqr) { float q = ph - pw; if (q < 0) q += 1.0f; return 0.8f * ((ph < pw ? 1.0f : -1.0f) + blep (ph, dt) - blep (q, dt) + (1.0f - 2.0f * pw)); }
+        if (w == wSync)                                                        // dent de scie esclave relancee a chaque tour du maitre ; pw = rapport
+        {
+            const float s = ph * pw, sp = s - std::floor (s), dts = juce::jmin (0.45f, dt * pw), h = pw - std::floor (pw); float y = 2.0f * sp - 1.0f;
+            if (ph < dt || ph > 1.0f - dt) y -= h * blep (ph, dt); else y -= blep (sp, dts);
+            return y;
+        }
         const float x = std::abs (2.0f * ph - 1.0f); return 2.2f * (x - 0.5f);
     }
-    void render (float* L, float* R, int n, const Patch& q, float pn, float cut, float sr, float t, bool stereo, Rng& rng)
+    void render (float* L, float* R, int n, const Patch& q, float pn, float cut, float sr, float t, float fe, bool stereo, Rng& rng)
     {
-        const float sr2 = sr * 2.0f; float dt[8] {}, pw[4], lv[4]; int cnt = 0;
-        for (int i = 0; i < 8; ++i) { dv[i] += 0.02f * (rng() - dv[i]); dr[i] += 0.10f * dv[i] - 0.0006f * dr[i]; }      // derive de quelques cents, en secondes
-        for (int i = 0; i < 4; ++i)
+        struct O { Wave w; float dt, pw, l, r; }; O o[maxO]; int cnt = 0; const float sr2 = sr * 2.0f;
+        for (int i = 0; i < maxO; ++i) { dv[i] += 0.02f * (rng() - dv[i]); dr[i] += 0.10f * dv[i] - 0.0006f * dr[i]; }      // derive de quelques cents, en secondes
+        for (int i = 0; i < 4 && q.vco[i].w != wOff; ++i)
         {
-            const auto& o = q.vco[i]; lv[i] = o.lvl; pw[i] = 0.5f + 0.36f * o.pwm * fastSin (t * (0.17f + 0.05f * (float) i) + tol); if (o.w == wOff) break; cnt = i + 1;
-            for (int k = 0; k < 2; ++k) dt[i * 2 + k] = juce::jmin (0.4f, midiHz (pn + o.st + ((k ? -o.cents : o.cents) + juce::jlimit (-3.0f, 3.0f, dr[i * 2 + k])) * 0.01f) / sr2);
+            const auto& v = q.vco[i]; const float lfo = fastSin (t * (0.17f + 0.05f * (float) i) + tol), pw = v.w == wSync ? 1.15f + v.pwm * (2.6f * fe + 0.35f * lfo) : juce::jlimit (0.08f, 0.92f, 0.5f + 0.36f * v.pwm * lfo);
+            const int np = v.pair ? v.uni : 1; const float lv = v.lvl / std::sqrt ((float) np);
+            for (int j = 0; j < np; ++j) for (int k = 0; k < (v.pair ? 2 : 1) && cnt < maxO; ++k)
+            {
+                const float ct = v.cents * (float) (j + 1) / (float) np, d = juce::jlimit (-3.0f, 3.0f, dr[cnt]), wide = v.pair ? 0.30f + 0.36f * (float) (np - j) / (float) np : 0.5f;      // les plus desaccordes sont les plus larges
+                const float a = v.pair ? 1.2f - wide * 0.5f : 1.0f, b = v.pair ? wide : 1.0f;
+                o[cnt] = { v.w, juce::jmin (0.4f, midiHz (pn + v.st + ((k ? -ct : ct) + d) * 0.01f) / sr2), k && v.w != wSync ? 1.0f - pw : pw, lv * (k ? b : a), lv * (k ? a : b) }; ++cnt;
+            }
         }
         const float f1 = std::tan (3.14159265f * juce::jmin (0.4f, cut / sr2)); if (fOld < 0) fOld = f1; const float df = (f1 - fOld) / (float) (2 * n), r = q.res * 4.0f;
         const float drv = q.drive * 0.55f, inG = drv * (1.0f + 0.35f * r), outG = 1.0f / std::sqrt (juce::jmax (0.35f, drv)); float f = fOld; fOld = f1;
-        const bool sat = q.sat > 0; const float sg = q.sat * 1.5f, sb = 0.28f, so = softTanh (sb), lpk = 1.0f - std::exp (-6.2831853f * 6500.0f / sr);
-        const int chs = stereo ? 2 : 1;
-        for (int i = 0; i < n; ++i)
+        const bool sat = q.sat > 0; const float sg = q.sat * 1.5f, sb = 0.28f, so = softTanh (sb), lpk = 1.0f - std::exp (-6.2831853f * 8000.0f / sr);
+        const int chs = stereo ? 2 : 1; float mix[2][64] {};
+        for (int k = 0; k < cnt; ++k) if (o[k].w == wSaw)                      // boucle sans branche, vectorisee par le compilateur
         {
-            float y[2][2];
-            for (int j = 0; j < 2; ++j)
+            const float p0 = ph[k], dt = o[k].dt, inv = 1.0f / dt, gl = o[k].l, gr = o[k].r; const int m = 2 * n;
+            for (int i = 0; i < m; ++i)
             {
-                float a = 0, b = 0; f += df;
-                for (int k = 0; k < cnt; ++k)
-                {
-                    const auto& o = q.vco[k]; const float u = wave (o.w, ph[k * 2], dt[k * 2], pw[k]) * lv[k];
-                    if (o.pair) { const float v = wave (o.w, ph[k * 2 + 1], dt[k * 2 + 1], 1.0f - pw[k]) * lv[k]; a += u * 0.86f + v * 0.34f; b += v * 0.86f + u * 0.34f; } else { a += u; b += u; }
-                }
-                if (chs == 1) a = 0.5f * (a + b);
-                const float nz = rng() * 0.0008f; float w[2] = { a, b };
-                for (int c = 0; c < chs; ++c)
-                {
-                    float x = lad[c].run ((w[c] + nz) * inG, c ? f * 1.018f : f, r) * outG;
-                    if (sat) x = (softTanh (x * sg + sb) - so) * 0.75f;
-                    y[c][j] = x;
-                }
+                float p = p0 + dt * (float) (i + 1); p -= (float) (int) p; const float u = p * inv, v = (p - 1.0f) * inv, x1 = u < 1.0f ? 2.0f * u - u * u - 1.0f : 0.0f, x2 = v > -1.0f ? v * v + 2.0f * v + 1.0f : 0.0f;
+                const float x = 2.0f * p - 1.0f - x1 - x2, y = x - 0.13f * (x * x - 0.3333f); mix[0][i] += y * gl; mix[1][i] += y * gr;
             }
-            for (int c = 0; c < chs; ++c)
+            float e = p0 + dt * (float) m; ph[k] = e - (float) (int) e;
+        }
+        else for (int i = 0; i < 2 * n; ++i) { const float u = wave (o[k].w, ph[k], o[k].dt, o[k].pw); mix[0][i] += u * o[k].l; mix[1][i] += u * o[k].r; }
+        if (chs == 1) for (int i = 0; i < 2 * n; ++i) mix[0][i] = 0.5f * (mix[0][i] + mix[1][i]);
+        for (int c = 0; c < chs; ++c)
+        {
+            float g = f; const float fs = c ? 1.018f : 1.0f;
+            for (int i = 0; i < n; ++i)
             {
-                float x = hb[c].run (y[c][0], y[c][1]);
+                float y[2];
+                for (int j = 0; j < 2; ++j)
+                {
+                    g += df; float x = lad[c].run ((mix[c][i * 2 + j] + rng() * 0.0008f) * inG + q.grow * softTanh (fbk[c] * 1.8f), g * fs, r); fbk[c] = x; x *= outG;      // grow : la sortie retourne dans l'entree, le grave gronde
+                    y[j] = sat ? (softTanh (x * sg + sb) - so) * 0.75f : x;
+                }
+                float x = hb[c].run (y[0], y[1]);
                 if (sat) { dcy[c] = x - dcx[c] + 0.9988f * dcy[c]; dcx[c] = x; lp[c] += lpk * (dcy[c] - lp[c]); x = lp[c]; }
                 (c ? R : L)[i] = x;
             }
-            if (chs == 1) R[i] = L[i];
+        }
+        if (chs == 1) for (int i = 0; i < n; ++i) R[i] = L[i];
+    }
+};
+
+//==============================================================================
+// Accord entier : ensemble a lignes a retard, saturation en deux etages (graves a part), poids a 190 Hz, presence a 2,3 kHz.
+struct Thick
+{
+    static constexpr int N = 8192; float d[N] {}, lf[3] {}, low[2] {}, up[2] {}, s1[2] {}, dcx[2] {}, dcy[2] {}, t1[2] {}, t2[2] {}, bz[2][2][2] {}; int w = 0; HalfBand hb[2];
+    void clear() { *this = Thick(); }
+    float tap (float ms) const { const float p = (float) w - ms + (float) N; const int i = (int) p; const float f = p - (float) i; return d[i & (N - 1)] * (1 - f) + d[(i + 1) & (N - 1)] * f; }
+    void process (float* L, float* R, int n, const Patch& q, float sr)
+    {
+        const float pre = (q.eng == MS ? 5.0f : 0.55f) / juce::jmax (1e-4f, q.gain), post = 1.0f / pre, k = q.bus, b0 = 0.16f, o = softTanh (b0), norm = 1.0f / std::pow (juce::jmax (0.3f, k), 0.75f), lpl = 1.0f - std::exp (-6.2831853f * 150.0f / sr), lps = 1.0f - std::exp (-6.2831853f * 11000.0f / (2.0f * sr)), lpt = 1.0f - std::exp (-6.2831853f * juce::jmin (q.tone, sr * 0.4f) / sr);
+        struct B { float b0, b1, b2, a1, a2; }; auto bell = [sr] (float f, float db, float qf) { const float A = std::pow (10.0f, db / 40.0f), wo = 6.2831853f * f / sr, al = std::sin (wo) / (2 * qf), c = -2 * std::cos (wo), a0 = 1 / (1 + al / A); return B { (1 + al * A) * a0, c * a0, (1 - al * A) * a0, c * a0, (1 - al / A) * a0 }; };
+        const B bq[2] = { bell (190, q.weight, 0.65f), bell (2300, q.pres, 0.7f) }; const float ms = sr * 0.001f;
+        for (int i = 0; i < n; ++i)
+        {
+            float v[2] = { L[i] * pre, R[i] * pre };
+            if (q.ens > 0)
+            {
+                w = (w + 1) & (N - 1); d[w] = 0.5f * (v[0] + v[1]); lf[0] += 0.53f / sr; if (lf[0] > 1) lf[0] -= 1; lf[1] += 0.83f / sr; if (lf[1] > 1) lf[1] -= 1; lf[2] += 5.6f / sr; if (lf[2] > 1) lf[2] -= 1;
+                const float a = fastSin (lf[0]) * 1.5f, c = fastSin (lf[1]) * 0.9f, e = fastSin (lf[2]) * 0.10f, g = q.ens * 0.8f; v[0] += g * (tap ((4.6f + a + e) * ms) + 0.6f * tap ((7.9f - c) * ms)); v[1] += g * (tap ((4.9f - a - e) * ms) + 0.6f * tap ((8.6f + c) * ms)); const float m = 1.0f / (1.0f + 0.6f * q.ens); v[0] *= m; v[1] *= m;
+            }
+            for (int c = 0; c < 2; ++c)
+            {
+                float x = v[c];
+                if (k > 0)
+                {
+                    low[c] += lpl * (x - low[c]); const float h = x - low[c], mid = 0.5f * (up[c] + h); up[c] = h; float y[2] = { mid, h };
+                    for (auto& z : y) { z = softTanh (z * k * 1.5f + b0) - o; s1[c] += lps * (z - s1[c]); z = softTanh (s1[c] * (1.0f + 0.5f * k)); }
+                    x = (hb[c].run (y[0], y[1]) * 0.9f + softTanh (low[c] * (1.0f + 0.5f * k)) * 0.95f) * norm;
+                }
+                for (int b = 0; b < 2; ++b) { if (b == 0 ? q.weight <= 0 : q.pres <= 0) continue; auto& z = bz[b][c]; const float y = bq[b].b0 * x + z[0]; z[0] = bq[b].b1 * x - bq[b].a1 * y + z[1]; z[1] = bq[b].b2 * x - bq[b].a2 * y; x = y; }
+                if (q.tone < 13000) { t1[c] += lpt * (x - t1[c]); t2[c] += lpt * (t1[c] - t2[c]); x = t2[c]; }
+                dcy[c] = x - dcx[c] + 0.9985f * dcy[c]; dcx[c] = x; (c ? R : L)[i] = dcy[c] * post;
+            }
         }
     }
 };

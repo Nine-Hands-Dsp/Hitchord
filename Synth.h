@@ -23,11 +23,11 @@ inline float fastSin (float x)                                             // x 
 struct Rng { uint32_t s = 0x1234567; float operator()() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (float) (int32_t) s * 4.6566129e-10f; } };
 
 enum Eng : uint8_t { VA, FM, ADD, PLUCK, VOX, NOISE, SMP, MS, LAD };
-enum Wave : uint8_t { wSaw, wSqr, wTri, wSin, wOff };
+enum Wave : uint8_t { wSaw, wSqr, wTri, wSin, wOff, wSync };
 
 struct Layer { int bank = -1; float gain = 1, st = 0, cents = 0, in = 0, hz = 0, dep = 0, ph = 0; };   // in : entree retardee (s) ; hz / dep : respiration du niveau
 
-struct Vco { Wave w = wOff; float st = 0, cents = 0, lvl = 0; bool pair = false; float pwm = 0; };     // pair : deux oscillateurs desaccordes de part et d'autre, un a gauche, un a droite
+struct Vco { Wave w = wOff; float st = 0, cents = 0, lvl = 0; bool pair = false; float pwm = 0; int uni = 1; };     // pair : deux oscillateurs desaccordes de part et d'autre, un a gauche, un a droite
 
 struct Patch
 {
@@ -40,7 +40,7 @@ struct Patch
     // enveloppe (s), vibrato propre, tremolo propre, gain
     float a = 0.005f, d = 0.3f, s = 0.8f, r = 0.25f, vib = 0, vibHz = 5.2f, trem = 0, tremHz = 5, gain = 1;
     Layer lay[3]; float velCut = 0, mvHz = 0, mvOct = 0, frise = 0; bool autoPan = false;   // banques : brillance selon la velocite (oct.), mouvement lent du filtre, montee du filtre (s)
-    Vco vco[4]; float drive = 1, sat = 0, bus = 0, fsus = 0;                // analogique : attaque du filtre en echelle, saturation par voix, colle sur l'accord, maintien de l'enveloppe de filtre
+    Vco vco[4]; float drive = 1, sat = 0, bus = 0, fsus = 0, grow = 0, ens = 0, weight = 0, pres = 0, tone = 14000;                // analogique : attaque du filtre en echelle, saturation par voix, colle sur l'accord, maintien de l'enveloppe de filtre
     int var = 0;                                                            // variante propre au moteur
 };
 
@@ -112,23 +112,39 @@ inline const std::vector<Patch>& patches()
         // ---- analogiques epais : trois a quatre groupes d'oscillateurs, filtre en echelle non lineaire a 24 dB (Analog.h)
         auto an = [&] (const char* n, std::initializer_list<Vco> o, float cut, float res, float drive, float a, float r) -> Patch&
         { auto& q = add (n, "ANALOG", LAD); int i = 0; for (auto& y : o) q.vco[i++] = y; q.cut = cut; q.res = res; q.drive = drive; q.a = a; q.d = 1.5f; q.s = 1; q.r = r; q.track = 0.35f; q.velCut = 0.5f; q.mvHz = 0.07f; q.mvOct = 0.3f; return q; };
-        { auto& q = an ("Ladder Pad",     { { wSaw, 0, 0, 0.8f }, { wSaw, 0, 9, 0.8f, true }, { wSaw, -12, 5, 0.7f, true } }, 620, 0.22f, 0.9f, 0.45f, 1.6f); q.fenv = 1.3f; q.frise = 0.8f; q.fdec = 2.5f; q.fsus = 0.55f; q.gain = 0.1965f; }
-        { auto& q = an ("Monolith",       { { wSaw, 0, 7, 0.8f, true }, { wSaw, -12, 4, 0.9f, true }, { wSqr, -12, 0, 0.5f }, { wTri, -24, 0, 0.55f } }, 430, 0.18f, 1.2f, 0.3f, 1.8f); q.fenv = 1.5f; q.frise = 0.5f; q.fdec = 3.0f; q.fsus = 0.5f; q.gain = 0.1534f; }
-        { auto& q = an ("Velour",         { { wTri, 0, 3, 1.0f, true }, { wSaw, 0, 12, 0.6f, true }, { wSqr, -12, 4, 0.4f, true, 0.3f } }, 520, 0.10f, 0.8f, 0.6f, 2.2f); q.fenv = 0.7f; q.frise = 1.2f; q.fdec = 3; q.fsus = 0.7f; q.gain = 0.2000f; }
-        { auto& q = an ("Slow Titan",     { { wSaw, 0, 13, 0.9f, true }, { wSaw, -12, 7, 0.9f, true }, { wSaw, 7, 4, 0.28f, true }, { wSqr, -24, 0, 0.35f } }, 260, 0.30f, 1.2f, 0.5f, 3.0f); q.fenv = 3.0f; q.frise = 3.2f; q.fdec = 5; q.fsus = 0.7f; q.mvHz = 0.05f; q.mvOct = 0.4f; q.gain = 0.1867f; }
-        { auto& q = an ("Amber Strings",  { { wSaw, 0, 8, 0.8f, true }, { wSaw, 0, 18, 0.7f, true }, { wSaw, 12, 6, 0.3f, true } }, 1500, 0.08f, 0.7f, 0.5f, 1.8f); q.fenv = 0.6f; q.frise = 0.9f; q.fdec = 3; q.fsus = 0.7f; q.vib = 0.05f; q.gain = 0.2800f; }
-        { auto& q = an ("Fat Poly",       { { wSaw, 0, 0, 0.9f }, { wSaw, 0, 8, 0.8f, true }, { wSqr, -12, 3, 0.7f, true } }, 480, 0.28f, 1.1f, 0.004f, 0.45f); q.fenv = 2.5f; q.frise = 0; q.fdec = 0.7f; q.fsus = 0.28f; q.d = 1.4f; q.s = 0.75f; q.velCut = 1.0f; q.mvOct = 0.1f; q.gain = 0.1965f; }
-        { auto& q = an ("Pulse Choir",    { { wSqr, 0, 6, 0.8f, true, 0.9f }, { wSqr, -12, 4, 0.5f, true, 0.6f }, { wSaw, 0, 14, 0.45f, true } }, 760, 0.45f, 0.8f, 0.7f, 2.0f); q.fenv = 0.8f; q.frise = 1.4f; q.fdec = 3; q.fsus = 0.6f; q.mvHz = 0.09f; q.mvOct = 0.6f; q.gain = 0.2333f; }
-        { auto& q = an ("Sub Cathedral",  { { wSaw, 0, 10, 0.7f, true }, { wTri, -12, 2, 1.0f, true }, { wSaw, -24, 3, 0.6f, true }, { wSqr, 12, 7, 0.16f, true, 0.4f } }, 360, 0.24f, 1.0f, 0.9f, 4.0f); q.fenv = 1.4f; q.frise = 2.0f; q.fdec = 4; q.fsus = 0.65f; q.mvHz = 0.04f; q.mvOct = 0.7f; q.gain = 0.1836f; }
-        // les memes familles, poussees : saturation asymetrique par voix, puis colle legere sur l'accord entier
-        { auto& q = an ("Burnt Pad",      { { wSaw, 0, 0, 0.8f }, { wSaw, 0, 10, 0.8f, true }, { wSaw, -12, 6, 0.7f, true } }, 640, 0.25f, 1.9f, 0.45f, 1.7f); q.fenv = 1.2f; q.frise = 0.8f; q.fdec = 2.5f; q.fsus = 0.55f; q.sat = 1.8f; q.bus = 1.2f; q.gain = 0.1167f; }
-        { auto& q = an ("Molten Titan",   { { wSaw, 0, 12, 0.9f, true }, { wSaw, -12, 7, 1.0f, true }, { wSqr, -12, 0, 0.5f }, { wSaw, -24, 3, 0.4f, true } }, 280, 0.34f, 2.3f, 0.4f, 2.6f); q.fenv = 2.6f; q.frise = 2.4f; q.fdec = 4; q.fsus = 0.65f; q.sat = 1.9f; q.bus = 1.6f; q.mvHz = 0.05f; q.mvOct = 0.45f; q.gain = 0.1047f; }
-        { auto& q = an ("Rust Strings",   { { wSaw, 0, 9, 0.8f, true }, { wSaw, 0, 20, 0.7f, true }, { wSaw, -12, 8, 0.5f, true } }, 1250, 0.12f, 1.6f, 0.4f, 1.6f); q.fenv = 0.6f; q.frise = 0.8f; q.fdec = 3; q.fsus = 0.6f; q.sat = 1.6f; q.bus = 1.5f; q.vib = 0.06f; q.gain = 0.1333f; }
-        { auto& q = an ("Furnace",        { { wSqr, 0, 7, 0.8f, true, 0.5f }, { wSaw, -12, 6, 0.9f, true }, { wSaw, 0, 15, 0.6f, true } }, 480, 0.48f, 2.6f, 0.02f, 0.9f); q.fenv = 1.9f; q.frise = 0.05f; q.fdec = 1.2f; q.fsus = 0.45f; q.sat = 2.0f; q.bus = 1.6f; q.velCut = 0.9f; q.gain = 0.0957f; }
-        { auto& q = an ("Torn Velvet",    { { wTri, 0, 4, 1.0f, true }, { wSaw, 0, 13, 0.7f, true }, { wSqr, -12, 5, 0.5f, true, 0.4f } }, 560, 0.14f, 2.0f, 0.7f, 2.4f); q.fenv = 0.8f; q.frise = 1.5f; q.fdec = 3; q.fsus = 0.7f; q.sat = 1.5f; q.bus = 1.0f; q.mvHz = 0.06f; q.mvOct = 0.5f; q.gain = 0.1067f; }
-        { auto& q = an ("Doom Ladder",    { { wSaw, 0, 6, 0.8f, true }, { wSaw, -12, 8, 1.0f, true }, { wSqr, -24, 4, 0.8f, true }, { wSaw, 7, 5, 0.3f, true } }, 340, 0.36f, 2.8f, 0.06f, 2.0f); q.fenv = 1.8f; q.frise = 0.3f; q.fdec = 3.5f; q.fsus = 0.5f; q.sat = 2.2f; q.bus = 1.6f; q.mvHz = 0.06f; q.mvOct = 0.5f; q.gain = 0.1000f; }
-        ms ("Toy Piano","KEYS",{ { bToy, 1, 0 } }, 0.0005f, 1, 1, 0.5f, 1.081f).velCut = 0.8f;
+        { auto& q = an ("Ladder Pad", { { wSaw, 0, 14, 0.8f, true, 0.0f, 2 }, { wSaw, -12, 7, 0.8f, true, 0.0f, 1 } }, 820, 0.36f, 1.3f, 0.4f, 1.7f); q.fenv = 1.9f; q.frise = 0.7f; q.fdec = 2.6f; q.fsus = 0.55f; q.ens = 0.35f; q.weight = 3.0f; q.gain = 0.2283f; }
+        { auto& q = an ("Monolith", { { wSaw, -12, 16, 0.9f, true, 0.0f, 2 }, { wSaw, 0, 8, 0.6f, true, 0.0f, 1 }, { wSqr, -12, 0, 0.6f, false, 0.0f, 1 }, { wTri, -24, 0, 0.7f, false, 0.0f, 1 } }, 520, 0.3f, 1.9f, 0.25f, 1.8f); q.fenv = 2.1f; q.frise = 0.35f; q.fdec = 3.0f; q.fsus = 0.5f; q.weight = 4.0f; q.ens = 0.2f; q.gain = 0.1245f; }
+        { auto& q = an ("Velour", { { wSqr, 0, 7, 0.8f, true, 0.9f, 1 }, { wSaw, 0, 12, 0.6f, true, 0.0f, 1 }, { wTri, -12, 3, 1.0f, true, 0.0f, 1 } }, 820, 0.14f, 1.0f, 0.5f, 2.2f); q.fenv = 0.9f; q.frise = 1.2f; q.fdec = 3.0f; q.fsus = 0.7f; q.ens = 0.8f; q.weight = 3.0f; q.gain = 0.1506f; }
+        { auto& q = an ("Slow Titan", { { wSaw, 0, 20, 0.9f, true, 0.0f, 3 }, { wSaw, -12, 9, 0.9f, true, 0.0f, 1 }, { wSqr, -24, 0, 0.4f, false, 0.0f, 1 } }, 210, 0.52f, 1.7f, 0.4f, 3.0f); q.fenv = 4.3f; q.frise = 3.4f; q.fdec = 6.0f; q.fsus = 0.75f; q.ens = 0.3f; q.weight = 3.0f; q.mvHz = 0.05f; q.mvOct = 0.5f; q.gain = 0.1718f; }
+        { auto& q = an ("Amber Strings", { { wSaw, 0, 17, 0.8f, true, 0.0f, 3 }, { wSaw, 12, 9, 0.35f, true, 0.0f, 1 }, { wSaw, -12, 6, 0.4f, true, 0.0f, 1 } }, 2300, 0.1f, 1.0f, 0.4f, 1.7f); q.fenv = 0.7f; q.frise = 0.8f; q.fdec = 3.0f; q.fsus = 0.7f; q.ens = 1.0f; q.weight = 2.0f; q.pres = 2.0f; q.vib = 0.05f; q.gain = 0.2521f; }
+        { auto& q = an ("Fat Poly", { { wSaw, 0, 13, 0.9f, true, 0.0f, 2 }, { wSqr, -12, 5, 0.8f, true, 0.0f, 1 }, { wTri, -24, 0, 0.5f, false, 0.0f, 1 } }, 360, 0.42f, 2.0f, 0.003f, 0.5f); q.fenv = 3.4f; q.frise = 0.0f; q.fdec = 0.45f; q.fsus = 0.35f; q.weight = 4.0f; q.ens = 0.15f; q.d = 1.4f; q.s = 0.75f; q.velCut = 1.0f; q.mvOct = 0.1f; q.gain = 0.1464f; }
+        { auto& q = an ("Pulse Choir", { { wSqr, 0, 8, 0.9f, true, 1.0f, 2 }, { wSqr, -12, 5, 0.6f, true, 0.8f, 1 } }, 900, 0.6f, 1.1f, 0.6f, 2.0f); q.fenv = 1.1f; q.frise = 1.4f; q.fdec = 3.0f; q.fsus = 0.6f; q.ens = 0.7f; q.weight = 2.0f; q.mvHz = 0.09f; q.mvOct = 0.8f; q.gain = 0.2302f; }
+        { auto& q = an ("Sub Cathedral", { { wSaw, 0, 14, 0.7f, true, 0.0f, 2 }, { wTri, -12, 2, 1.0f, true, 0.0f, 1 }, { wSaw, -24, 5, 0.8f, true, 0.0f, 1 }, { wSqr, 12, 7, 0.2f, true, 0.5f, 1 } }, 420, 0.34f, 1.6f, 0.8f, 4.0f); q.fenv = 1.8f; q.frise = 2.0f; q.fdec = 4.0f; q.fsus = 0.65f; q.ens = 0.4f; q.weight = 4.0f; q.mvHz = 0.04f; q.mvOct = 0.8f; q.gain = 0.1618f; }
+        // les memes familles, poussees : oscillateurs en nombre, reinjection dans le filtre, saturation par note puis sur l'accord entier
+        { auto& q = an ("Burnt Pad", { { wSaw, 0, 15, 0.9f, true, 0.0f, 2 }, { wSaw, -12, 8, 0.9f, true, 0.0f, 1 }, { wSqr, -12, 0, 0.5f, false, 0.0f, 1 } }, 760, 0.34f, 2.4f, 0.35f, 1.7f); q.fenv = 1.8f; q.frise = 0.6f; q.fdec = 2.5f; q.fsus = 0.55f; q.sat = 1.6f; q.bus = 1.00f; q.weight = 4.0f; q.pres = 2.0f; q.tone = 7500.0f; q.ens = 0.25f; q.gain = 0.0882f; }
+        { auto& q = an ("Molten Titan", { { wSaw, 0, 19, 0.9f, true, 0.0f, 3 }, { wSaw, -12, 9, 1.0f, true, 0.0f, 1 }, { wSaw, -24, 4, 0.7f, true, 0.0f, 1 } }, 230, 0.55f, 2.8f, 0.3f, 2.6f); q.fenv = 4.2f; q.frise = 2.6f; q.fdec = 5.0f; q.fsus = 0.7f; q.sat = 1.7f; q.bus = 1.23f; q.weight = 4.0f; q.pres = 3.0f; q.tone = 7000.0f; q.mvHz = 0.05f; q.mvOct = 0.5f; q.gain = 0.0838f; }
+        { auto& q = an ("Rust Strings", { { wSaw, 0, 21, 0.9f, true, 0.0f, 3 }, { wSaw, -12, 11, 0.7f, true, 0.0f, 1 } }, 2000, 0.16f, 2.2f, 0.3f, 1.5f); q.fenv = 0.8f; q.frise = 0.6f; q.fdec = 3.0f; q.fsus = 0.65f; q.sat = 1.6f; q.bus = 1.31f; q.ens = 0.9f; q.weight = 4.0f; q.pres = 3.0f; q.tone = 6500.0f; q.vib = 0.07f; q.gain = 0.0987f; }
+        { auto& q = an ("Furnace", { { wSqr, 0, 9, 0.8f, true, 0.6f, 1 }, { wSaw, -12, 13, 1.0f, true, 0.0f, 2 }, { wSqr, -24, 0, 0.6f, false, 0.0f, 1 } }, 420, 0.66f, 3.2f, 0.01f, 0.8f); q.fenv = 2.6f; q.frise = 0.04f; q.fdec = 0.9f; q.fsus = 0.4f; q.sat = 2.4f; q.bus = 1.48f; q.grow = 0.5f; q.weight = 5.0f; q.pres = 3.0f; q.tone = 6500.0f; q.velCut = 0.9f; q.gain = 0.0811f; }
+        { auto& q = an ("Torn Velvet", { { wTri, 0, 4, 1.0f, true, 0.0f, 1 }, { wSaw, 0, 18, 0.8f, true, 0.0f, 2 }, { wSqr, -12, 7, 0.7f, true, 0.6f, 1 } }, 700, 0.24f, 2.6f, 0.6f, 2.4f); q.fenv = 1.2f; q.frise = 1.4f; q.fdec = 3.0f; q.fsus = 0.7f; q.sat = 1.5f; q.bus = 0.98f; q.ens = 0.8f; q.weight = 4.0f; q.tone = 6500.0f; q.mvHz = 0.06f; q.mvOct = 0.7f; q.gain = 0.0856f; }
+        { auto& q = an ("Doom Ladder", { { wSaw, -12, 14, 1.0f, true, 0.0f, 2 }, { wSqr, -24, 5, 1.0f, true, 0.0f, 1 }, { wSaw, 0, 8, 0.6f, true, 0.0f, 1 } }, 300, 0.5f, 3.6f, 0.03f, 2.0f); q.fenv = 2.6f; q.frise = 0.25f; q.fdec = 3.5f; q.fsus = 0.5f; q.sat = 2.6f; q.bus = 1.97f; q.grow = 0.8f; q.weight = 6.0f; q.pres = 3.0f; q.tone = 5200.0f; q.mvHz = 0.06f; q.mvOct = 0.6f; q.gain = 0.0826f; }
+        ms ("Toy Piano","KEYS",{ { bToy, 1, 0 } }, 0.0005f, 1, 1, 0.5f, 1.089f).velCut = 0.8f;
         { auto& q = ms ("Worn Upright","KEYS",{ { bWorn, 1, 0 } }, 0.001f, 1, 1, 0.4f, 1.120f); q.cut = 8500; q.velCut = 1.2f; }
+        // famille saturee, suite
+        { auto& q = an ("Iron Wall", { { wSaw, 0, 26, 0.8f, true, 0.0f, 3 }, { wSaw, -12, 15, 0.9f, true, 0.0f, 2 }, { wSqr, -24, 0, 0.7f, false, 0.0f, 1 } }, 1500, 0.18f, 2.6f, 0.02f, 1.0f); q.fenv = 1.4f; q.frise = 0.05f; q.fdec = 2.5f; q.fsus = 0.6f; q.sat = 1.8f; q.bus = 1.80f; q.weight = 6.0f; q.pres = 3.0f; q.tone = 7500.0f; q.gain = 0.0843f; }
+        { auto& q = an ("Reese Choir", { { wSaw, 0, 34, 1.0f, true, 0.0f, 2 }, { wSaw, -12, 24, 1.0f, true, 0.0f, 2 } }, 900, 0.28f, 2.8f, 0.15f, 1.4f); q.fenv = 1.2f; q.frise = 0.4f; q.fdec = 3.0f; q.fsus = 0.6f; q.sat = 1.6f; q.bus = 1.64f; q.weight = 5.0f; q.pres = 2.0f; q.tone = 6000.0f; q.mvHz = 0.11f; q.mvOct = 0.9f; q.gain = 0.0885f; }
+        { auto& q = an ("Torn Sync", { { wSync, 0, 6, 1.0f, true, 1.0f, 1 }, { wSaw, -12, 9, 0.9f, true, 0.0f, 1 }, { wTri, -24, 0, 0.6f, false, 0.0f, 1 } }, 1700, 0.22f, 2.2f, 0.02f, 1.0f); q.fenv = 1.2f; q.frise = 0.9f; q.fdec = 2.4f; q.fsus = 0.35f; q.sat = 1.8f; q.bus = 1.48f; q.ens = 0.3f; q.weight = 5.0f; q.pres = 3.0f; q.tone = 8000.0f; q.gain = 0.0988f; }
+        { auto& q = an ("Acid Cathedral", { { wSaw, 0, 10, 0.9f, true, 0.0f, 1 }, { wSaw, -12, 6, 0.9f, true, 0.0f, 1 }, { wSqr, -24, 0, 0.5f, false, 0.0f, 1 } }, 260, 0.86f, 2.6f, 0.2f, 3.0f); q.fenv = 3.8f; q.frise = 1.6f; q.fdec = 3.5f; q.fsus = 0.45f; q.sat = 2.2f; q.bus = 1.23f; q.weight = 4.0f; q.pres = 2.0f; q.tone = 8000.0f; q.mvHz = 0.08f; q.mvOct = 1.0f; q.gain = 0.0923f; }
+        { auto& q = an ("Growler", { { wSaw, -12, 12, 1.0f, true, 0.0f, 2 }, { wSqr, 0, 6, 0.6f, true, 0.4f, 1 }, { wTri, -24, 0, 0.8f, false, 0.0f, 1 } }, 380, 0.46f, 3.4f, 0.04f, 1.2f); q.fenv = 2.4f; q.frise = 0.3f; q.fdec = 1.8f; q.fsus = 0.5f; q.sat = 2.0f; q.bus = 1.48f; q.grow = 1.4f; q.weight = 6.0f; q.pres = 4.0f; q.tone = 6000.0f; q.mvHz = 0.35f; q.mvOct = 0.5f; q.gain = 0.0703f; }
+        { auto& q = an ("Magma Brass", { { wSaw, 0, 12, 1.0f, true, 0.0f, 2 }, { wSaw, -12, 8, 0.9f, true, 0.0f, 2 } }, 380, 0.3f, 2.8f, 0.06f, 1.1f); q.fenv = 3.2f; q.frise = 0.28f; q.fdec = 1.6f; q.fsus = 0.5f; q.sat = 1.8f; q.bus = 1.48f; q.ens = 0.35f; q.weight = 4.0f; q.pres = 4.0f; q.tone = 7500.0f; q.vib = 0.08f; q.velCut = 1.0f; q.gain = 0.0973f; }
+        { auto& q = an ("Fuzz Monks", { { wSqr, 0, 5, 0.9f, true, 0.3f, 1 }, { wSqr, -12, 4, 1.0f, true, 0.3f, 1 }, { wSqr, 7, 6, 0.5f, true, 0.3f, 1 } }, 1100, 0.4f, 3.0f, 0.12f, 1.6f); q.fenv = 1.0f; q.frise = 0.8f; q.fdec = 3.0f; q.fsus = 0.7f; q.sat = 3.4f; q.bus = 2.13f; q.weight = 5.0f; q.pres = 3.0f; q.tone = 4600.0f; q.mvHz = 0.07f; q.mvOct = 0.7f; q.gain = 0.0919f; }
+        { auto& q = an ("Sludge", { { wSaw, -12, 18, 1.0f, true, 0.0f, 2 }, { wSaw, -24, 9, 1.0f, true, 0.0f, 1 }, { wSqr, -24, 0, 0.8f, false, 0.0f, 1 } }, 340, 0.34f, 4.0f, 0.02f, 1.4f); q.fenv = 2.0f; q.frise = 0.12f; q.fdec = 2.5f; q.fsus = 0.5f; q.sat = 3.0f; q.bus = 2.62f; q.grow = 1.0f; q.weight = 7.0f; q.pres = 4.0f; q.tone = 4400.0f; q.gain = 0.0774f; }
+        { auto& q = an ("Overheat", { { wSqr, 0, 11, 1.0f, true, 1.1f, 2 }, { wSqr, -12, 7, 0.9f, true, 0.9f, 1 }, { wSaw, 12, 10, 0.25f, true, 0.0f, 1 } }, 1000, 0.44f, 2.8f, 0.3f, 1.8f); q.fenv = 1.6f; q.frise = 0.8f; q.fdec = 3.0f; q.fsus = 0.6f; q.sat = 2.2f; q.bus = 1.64f; q.ens = 0.6f; q.weight = 4.0f; q.pres = 4.0f; q.tone = 7000.0f; q.mvHz = 0.13f; q.mvOct = 0.8f; q.gain = 0.0974f; }
+        { auto& q = an ("Black Sun", { { wSaw, 0, 24, 0.9f, true, 0.0f, 3 }, { wSaw, -12, 14, 1.0f, true, 0.0f, 2 }, { wSaw, -24, 6, 0.8f, true, 0.0f, 1 } }, 150, 0.58f, 3.0f, 1.0f, 5.0f); q.fenv = 5.2f; q.frise = 6.0f; q.fdec = 9.0f; q.fsus = 0.8f; q.sat = 2.0f; q.bus = 1.97f; q.grow = 0.5f; q.weight = 6.0f; q.pres = 3.0f; q.tone = 6500.0f; q.ens = 0.4f; q.mvHz = 0.04f; q.mvOct = 0.6f; q.gain = 0.0930f; }
+        // pianos jouets : tiges frappees, caisse et mecanique modelisees
+        { auto& q = ms ("Broken Toy","KEYS",{ { bToyOld, 1, 0 } }, 0.0005f, 1, 1, 0.6f, 0.883f); q.velCut = 0.6f; q.weight = 3; q.bus = 0.40f; }
+        { auto& q = ms ("Music Box","KEYS",{ { bBox, 1, 0 } }, 0.0005f, 1, 1, 1.2f, 1.205f); q.velCut = 0.6f; }
+        { auto& q = ms ("Crushed Toy","KEYS",{ { bToy, 1, 0 }, { bToyOld, 0.7f, -12 } }, 0.0005f, 1, 1, 0.7f, 0.724f); q.velCut = 0.5f; q.bus = 2.13f; q.weight = 6; q.pres = 3; q.tone = 5500; }
+        { auto& q = ms ("Haunted Toy","KEYS",{ { bToyOld, 1, 0 }, { bBox, 0.35f, 12, 9 }, { bOoh, 0.35f, -12, 0, 1.2f } }, 0.0005f, 1, 1, 1.6f, 0.885f); q.velCut = 0.5f; q.vib = 0.22f; q.vibHz = 0.9f; q.ens = 0.3f; q.weight = 3; q.bus = 0.60f; q.tone = 7000; }
         return v;
     }();
     return p;
@@ -413,7 +429,7 @@ struct Voice
         if (age == 0) { fe = q.frise > 0 ? 0.0f : 1.0f; rise = q.frise > 0 ? 0.0f : 1.0f; }
         if (rise < 1.0f) { rise = juce::jmin (1.0f, rise + dtS / q.frise); fe = rise * rise * (3.0f - 2.0f * rise); } else fe += (q.fsus - fe) * (1.0f - std::exp (-dtS / q.fdec * 1.6f));
         const float oct = q.track * (pn - 60.0f) / 12.0f + q.fenv * fe * (0.6f + 0.4f * vel) + q.velCut * (vel - 0.75f) * 2.0f + q.mvOct * fastSin (t * q.mvHz + (float) note * 0.21f) + ana.tol * 0.06f;
-        ana.render (bl, br, n, q, pn, juce::jlimit (50.0f, 16000.0f, q.cut * std::exp2 (oct)), sr, t, c.stereo && ! bass, rng);
+        ana.render (bl, br, n, q, pn, juce::jlimit (50.0f, 16000.0f, q.cut * std::exp2 (oct)), sr, t, fe, c.stereo && ! bass, rng);
         const float out = q.gain * (0.35f + 0.65f * vel) * (bass ? 1.25f : 1.0f);
         for (int i = 0; i < n; ++i)
         {
@@ -472,7 +488,7 @@ class Synth
 public:
     static constexpr int numVoices = 18;
     SynthCtl ctl;
-    void prepare (float sr) { srate = sr; for (auto& v : voices) v.prepare (sr); last = -1; }
+    void prepare (float sr) { srate = sr; thick.clear(); for (auto& v : voices) v.prepare (sr); last = -1; }
     void setPatch (int s)
     {
         static const Patch smp = [] { Patch q { "Sample","USER",SMP }; q.a = 0.002f; q.d = 1; q.s = 1; q.r = 0.12f; q.gain = 1; return q; }();
@@ -495,16 +511,11 @@ public:
     // gA / gB : niveaux des groupes 1 et 2 (passage d'un accord a l'autre)
     void render (float* L, float* R, float* bL, float* bR, int n, float gA = 1, float gB = 1)
     {
-        if (patch->bus > 0)                                                 // colle : l'accord entier traverse une saturation douce, les graves passent a cote
-        {
-            float tl[32] {}, tr[32] {}; renderVoices (tl, tr, bL, bR, n, gA, gB); const float k = patch->bus * 1.6f, b0 = 0.12f, o = std::tanh (b0), lp = 1.0f - std::exp (-twoPi * 170.0f / srate);
-            for (int i = 0; i < n; ++i) for (int ch = 0; ch < 2; ++ch)
-            { const float x = (ch ? tr : tl)[i]; low[ch] += lp * (x - low[ch]); const float y = low[ch] + (std::tanh ((x - low[ch]) * k + b0) - o) / (k * 0.72f); dcY[ch] = y - dcX[ch] + 0.9985f * dcY[ch]; dcX[ch] = y; (ch ? R : L)[i] += dcY[ch]; }
-            return;
-        }
+        if (patch->bus > 0 || patch->ens > 0 || patch->weight > 0)          // l'accord entier : ensemble, saturation, poids
+        { float tl[32] {}, tr[32] {}; renderVoices (tl, tr, bL, bR, n, gA, gB); thick.process (tl, tr, n, *patch, srate); for (int i = 0; i < n; ++i) { L[i] += tl[i]; R[i] += tr[i]; } return; }
         renderVoices (L, R, bL, bR, n, gA, gB);
     }
-    float srate = 48000, low[2] {}, dcX[2] {}, dcY[2] {};
+    float srate = 48000; Thick thick;
     void renderVoices (float* L, float* R, float* bL, float* bR, int n, float gA, float gB)
     {
         for (auto& v : voices)

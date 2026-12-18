@@ -83,8 +83,9 @@ for l in open(D+'005-Electric Piano 1.sfz'):
 for i,(r,lo,hi,y) in enumerate(Z): print('rhodes',round(r,2),lo,hi,round(len(y)/SR,1)); put('rhodes',i,y,r,0,0 if i==0 else lo,127 if i==len(Z)-1 else hi,q=.6)
 # Piano jouet modelise (tools/make_toy.py) : une tige tous les deux demi-tons, accord d'origine garde a quelques cents
 import make_toy
-gg=np.random.default_rng(7); T=list(range(45,100,2))
-for i,n in enumerate(T): y=make_toy.rod(n+float(np.clip(gg.normal(0,.045),-.09,.09)),100+n); m=int(.2*len(y)); y[-m:]*=np.linspace(1,0,m)[:,None]; put('toy',i,y,n,0,0 if i==0 else n,127 if i==len(T)-1 else n+1,q=.6)
+for bk,kd,ec,sd in(('toy','toy',.10,7),('toyold','old',.24,11),('mbox','box',.05,13)):
+    gg=np.random.default_rng(sd); T=list(range(41,102,3 if kd=='box' else 2))
+    for i,n in enumerate(T): st=T[1]-T[0]; y=make_toy.rod(n+float(np.clip(gg.normal(0,ec),-2*ec,2*ec)),100*sd+n,kd); m=int(.2*len(y)); y[-m:]*=np.linspace(1,0,m)[:,None]; put(bk,i,y,n,0,0 if i==0 else n-(st-1)//2,127 if i==len(T)-1 else n+st//2,q=.6)
 # Piano droit ancien (Francis Bacon, CC0) : le desaccord naturel entre les cordes est dans l'enregistrement ; l'ecart d'une note a l'autre est garde, limite a 7 cents
 W=sorted([(nm(os.path.basename(f)),f) for f in glob.glob(SRC+'/oldpiano/samples/*.flac')]); W=[w for w in W if 28<=w[0]<=100]; D=[]
 for n,f in W: x=onset(load(f)); D.append((n,x,pitch(x,n)))
