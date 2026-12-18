@@ -1,0 +1,85 @@
+name: Build Hitchord VST3
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      mac_runner:
+        description: 'Mac de GitHub : macos-15 (Apple Silicon) ou macos-15-intel'
+        default: 'macos-15'
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build build --config Release --target Hitchord_VST3 --parallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hitchord-VST3-Windows
+          path: build/Hitchord_artefacts/Release/VST3/
+          if-no-files-found: error
+
+  macos:
+    runs-on: ${{ inputs.mac_runner || 'macos-15' }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Configure (binaire universel)
+        run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+      - name: Build
+        run: cmake --build build --config Release --target Hitchord_VST3 --parallel
+      - name: Signature locale (ad hoc) et archive
+        run: |
+          cd build/Hitchord_artefacts/Release/VST3
+          xattr -cr Hitchord.vst3
+          codesign --force --deep --sign - Hitchord.vst3
+          codesign --verify --deep --strict Hitchord.vst3
+          ditto -c -k --sequesterRsrc --keepParent Hitchord.vst3 "$GITHUB_WORKSPACE/Hitchord-VST3-macOS.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hitchord-VST3-macOS
+          path: Hitchord-VST3-macOS.zip
+          if-no-files-found: error
+
+  # la version Windows sort sans attendre le Mac
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hitchord-VST3-Windows
+          path: dist
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v$(sed -n 's/^project([A-Za-z0-9_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+          (cd dist && zip -r -q "$GITHUB_WORKSPACE/Hitchord-VST3-Windows.zip" Hitchord.vst3)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Hitchord-VST3-Windows.zip --clobber
+          else
+            gh release create "$TAG" Hitchord-VST3-Windows.zip --target "$GITHUB_SHA" --latest --title "Hitchord $TAG" --notes "Copier Hitchord.vst3 dans C:\\Program Files\\Common Files\\VST3 (Windows) ou ~/Library/Audio/Plug-Ins/VST3 (macOS)."
+          fi
+
+  release-mac:
+    if: github.ref == 'refs/heads/main'
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hitchord-VST3-macOS
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$(sed -n 's/^project([A-Za-z0-9_]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" Hitchord-VST3-macOS.zip --clobber
