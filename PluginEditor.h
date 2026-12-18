@@ -29,7 +29,7 @@ private:
     using R = juce::Rectangle<float>; using P = juce::Point<float>;
     void timerCallback() override;
     // image
-    void rebuildArt(); void rebuildCache(); void drawPrint (juce::Graphics&, bool pressedLayer); void drawKeysDown (juce::Graphics&); void drawStick (juce::Graphics&); void drawWheel (juce::Graphics&);
+    void rebuildArt(); void rebuildCache(); void drawPrint (juce::Graphics&, bool pressedLayer); void drawKeysDown (juce::Graphics&); void drawStick (juce::Graphics&); static int stickFrameFor (float x, float y); void drawWheel (juce::Graphics&);
     float k() const { return (float) getHeight() / L::H; }
     P toFace (juce::Point<float> p) const { return p / k(); }
     P toScreen (P f) const { return { (f.x - L::sx) / L::sk, (f.y - L::sy) / L::sk }; }
@@ -57,7 +57,7 @@ private:
 
     HitchordProcessor& proc; juce::SharedResourcePointer<Art> art; juce::Typeface::Ptr light, med, bold; NineHandsMenu::MenuLnf menuLnf; std::unique_ptr<juce::Drawable> logoW, logoB;
     std::array<juce::Colour, numElements> col; juce::String skinId; juce::Image up, dn, st, wh, cUp, cDn; float cacheScale = 0; int resizeSettle = 0, artSettle = 0, scaleTick = 0;
-    int page = pgHome, scroll = 0, rowSel = 0, glow = 100, uiKey = -1, uiFn = -1, uiDir = 0, shownDir = 0, navTick = 0, dragMode = 0, dragRow = -1, dragWhat = -1; float stickAmt = 0, dragStart = 0, wheelPos = 0; bool stickHeld = false, stickMoved = false; P hover, stickPos; juce::String dragId;
+    int page = pgHome, scroll = 0, rowSel = 0, glow = 100, uiKey = -1, uiFn = -1, uiDir = 0, shownDir = 0, navTick = 0, dragMode = 0, dragRow = -1, dragWhat = -1; float stickX = 0, stickY = 0, wheelBlur = 0, dragStart = 0, wheelPos = 0; int stickFrame = 0; bool stickHeld = false, stickMoved = false; P hover, stickPos; juce::String dragId;
     juce::String statusText; juce::uint32 statusUntil = 0; bool edited = false; int lastPresetSerial = -1, lastSerial = -1, lastLearn = 0; std::vector<float> lastVals; uint32_t lastKeys = 0, lastFn = 0; juce::String lastSig;
     NineHandsWindow::HostLock lock; void* lastPeer = nullptr; juce::uint32 askedAt = 0, lastRend = 0; bool pendingPaint = false; std::unique_ptr<juce::FileChooser> chooser; std::unique_ptr<juce::AlertWindow> nameBox; juce::ComponentBoundsConstrainer limits;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HitchordEditor)

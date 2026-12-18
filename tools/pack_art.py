@@ -1,19 +1,20 @@
 # Assemble les rendus 3D en images du plugin (JPEG) et mesure la reflectance moyenne de chaque matiere
 import sys, numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 A=sys.argv[1]; O=sys.argv[2]; get=lambda n: Image.open(f'{A}/{n}.png').convert('RGB')
 def flat(n):     # les coins transparents de la facade passent sur noir
     m=Image.open(f'{A}/{n}.png'); b=Image.new('RGB',m.size,(0,0,0)); b.paste(m,(0,0),m); return b
 lin=lambda a:np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4)
 uW,uB=flat('up_W'),flat('up_B')
 for n,m in(('up_W',uW),('up_B',uB),('dn_W',get('dn_W')),('dn_B',get('dn_B'))): m.save(f'{O}/{n}.jpg',quality=93,subsampling=0)
-for s in 'WB':
-    m=Image.new('RGB',(3000,1500))
-    for i in range(17): m.paste(get(f'st{i:02d}_{s}').resize((500,500)),((i%6)*500,(i//6)*500))
-    m.save(f'{O}/stick_{s}.jpg',quality=93,subsampling=0)
-m=Image.new('RGB',(1120,580))
-for i in range(8): m.paste(get(f'wh{i}').resize((140,580)),(i*140,0))
-m.save(f'{O}/wheel.jpg',quality=93,subsampling=0)
+atl={c:Image.new('RGB',(3000,3000)) for c in 'WB'}; R0={c:np.asarray(get(f'st00_{c}').resize((500,500)),float) for c in 'WB'}
+for i in range(33):
+    R={c:np.asarray(get(f'st{i:02d}_{c}').resize((500,500))).copy() for c in 'WB'}
+    for c in 'WB':      # tout ce qui ne bouge pas (bague, cuvette) est repris de la premiere image : aucun fremissement
+        r=R[c].astype(float); d=np.asarray(Image.fromarray(np.abs(r-R0[c]).max(2).astype('uint8')).filter(ImageFilter.GaussianBlur(3)),float); k=np.clip((d-3)/5,0,1)[...,None]
+        atl[c].paste(Image.fromarray((R0[c]*(1-k)+r*k).round().astype('uint8')),((i%6)*500,(i//6)*500))
+for c in 'WB': atl[c].save(f'{O}/stick_{c}.jpg',quality=93,subsampling=0)
+# la molette vient de tools/pack_wheel.py
 w,b=(lin(np.asarray(x,float)/255) for x in(uW,uB)); d=(w-b).mean(2)
 KW,G,X0=350,20,1230; FW=(4*KW+G)/3
 def box(x,y,wd,h): return d[int(y+h*.2):int(y+h*.8),int(x+wd*.2):int(x+wd*.8)].mean()

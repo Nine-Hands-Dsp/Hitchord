@@ -54,12 +54,32 @@ void HitchordEditor::text (Graphics& g, const String& s, float x, float y, float
     Graphics::ScopedSaveState ss (g); g.setColour (c); ga.draw (g, AffineTransform::scale (sc, 1.0f).translated (align == 0 ? x : align == 1 ? x - w * 0.5f : x - w, y));
 }
 
+// icones KEY, SOUND et MODE : traces vectoriels releves sur les images fournies (reperes de 1254 px, centre 627)
+static void drawIcon (Graphics& g, int i, float cx, float cy, float q, Colour c)
+{
+    Graphics::ScopedSaveState ss (g); g.addTransform (AffineTransform::translation (-627.0f, i == 0 ? -673.0f : i == 1 ? -650.0f : -657.0f).scaled (q).translated (cx, cy)); g.setColour (c); Path p; p.setUsingNonZeroWinding (false);
+    if (i == 0)
+    {
+        p.addRoundedRectangle (157.0f, 382.0f, 939.0f, 582.0f, 106.0f);
+        for (int k = 0; k < 4; ++k) p.addRoundedRectangle (217.0f + 217.7f * (float) k, 440.0f, 167.0f, 465.0f, 46.0f, 46.0f, k == 0, k == 3, true, true);
+        g.fillPath (p); Path b; for (int k = 0; k < 3; ++k) b.addRoundedRectangle (355.0f + 217.0f * (float) k, 430.0f, 109.0f, 241.0f, 27.0f, 27.0f, false, false, true, true); g.fillPath (b);
+    }
+    else if (i == 1)
+    {
+        static const float h[4] = { 747, 562, 370, 202 }; for (int k = -3; k <= 3; ++k) { const float hh = h[std::abs (k)]; p.addRoundedRectangle (627.0f + 137.0f * (float) k - 47.5f, 650.0f - hh * 0.5f, 95.0f, hh, 47.0f); } g.fillPath (p);
+    }
+    else
+    {
+        for (int k = -1; k <= 1; ++k) { const float x = 627.0f + 328.0f * (float) k; p.addRoundedRectangle (x - 143.0f, 513.0f, 286.0f, 288.0f, 82.0f); if (k != 0) p.addRoundedRectangle (x - 103.5f, 552.0f, 207.0f, 210.0f, 45.0f); } g.fillPath (p);
+    }
+}
+
 // serigraphie : nom, logo, textes des touches et des boutons
 void HitchordEditor::drawPrint (Graphics& g, bool pressedLayer)
 {
     for (int i = 0; i < 7; ++i) { const auto r = L::key (i); text (g, String (i + 1), r.getX() + 44, r.getBottom() - 44, 66, inkOn (col[eKeys]), 2); }
     static const char* n[3] = { "KEY", "SOUND", "MODE" };
-    for (int i = 0; i < 3; ++i) { const auto r = L::fn (i); text (g, n[i], r.getCentreX(), r.getBottom() - 40, 52, inkOn (col[(size_t) (eBtnKey + i)]), 2, 1); }
+    for (int i = 0; i < 3; ++i) { const auto r = L::fn (i); const auto ink = inkOn (col[(size_t) (eBtnKey + i)]); drawIcon (g, i, r.getCentreX(), r.getY() + 130, 0.22f, ink); text (g, n[i], r.getCentreX(), r.getBottom() - 40, 46, ink, 2, 1); }
     if (pressedLayer) return;
     text (g, "Hitchord", 112, 806, 104, col[eInk], 2);
     if (auto* l = (col[eInk].getPerceivedBrightness() > 0.5f ? logoW : logoB).get()) l->drawWithin (g, { 112, 1688, 500, 48 }, RectanglePlacement::xLeft | RectanglePlacement::yMid, 1.0f);
@@ -79,9 +99,15 @@ void HitchordEditor::drawKeysDown (Graphics& g)
         if (proc.engine.keyLock[i].load() > 0) g.fillEllipse (r.getRight() - 62, r.getBottom() - 66, 22, 22);
     }
 }
+// image du stick la plus proche : 0 = centre, puis 4 inclinaisons x 8 directions
+int HitchordEditor::stickFrameFor (float x, float y)
+{
+    const int a = jlimit (0, 4, roundToInt (std::sqrt (x * x + y * y) * 4.0f)); if (a == 0) return 0;
+    return 1 + (a - 1) * 8 + ((roundToInt (std::atan2 (x, -y) / (MathConstants<float>::pi / 4))) + 8) % 8;
+}
 void HitchordEditor::drawStick (Graphics& g)
 {
-    const int jm = (int) val ("joymode"), d = shownDir; const int f = d == 0 || stickAmt < 0.2f ? 0 : stickAmt < 0.75f ? d : 8 + d;       // image : centre, mi-course, butee
+    const int jm = (int) val ("joymode"), d = shownDir, f = stickFrame;
     { Graphics::ScopedSaveState s (g); Path c; c.addEllipse (L::jx - L::jr, L::jy - L::jr, L::jr * 2, L::jr * 2); g.reduceClipRegion (c); g.setOpacity (1.0f); g.setImageResamplingQuality (Graphics::highResamplingQuality);
       g.drawImage (st, (int) L::stickBox.getX(), (int) L::stickBox.getY(), 500, 500, (f % 6) * 500, (f / 6) * 500, 500, 500); }
     for (int i = 1; i <= 8; ++i)
@@ -95,7 +121,9 @@ void HitchordEditor::drawStick (Graphics& g)
 }
 void HitchordEditor::drawWheel (Graphics& g)
 {
-    const int f = (((int) std::floor (wheelPos * 96.0f)) % 8 + 8) % 8; { Graphics::ScopedSaveState s (g); Path c; c.addRoundedRectangle (L::wheel.reduced (4), 40); g.reduceClipRegion (c); g.setOpacity (1.0f); g.drawImage (wh, (int) L::wheel.getX(), (int) L::wheel.getY(), 140, 580, f * 140, 0, 140, 580); }
+    const int f = (((int) std::floor (wheelPos * 192.0f)) % 16 + 16) % 16;   // 16 phases par cran, 12 crans sur la course ; la 17e image est le flou de mouvement
+    { Graphics::ScopedSaveState s (g); Path c; c.addRoundedRectangle (L::wheel.reduced (4), 40); g.reduceClipRegion (c); g.setOpacity (1.0f); g.drawImage (wh, (int) L::wheel.getX(), (int) L::wheel.getY(), 140, 580, f * 140, 0, 140, 580);
+        if (wheelBlur > 0.02f) { g.setOpacity (jmin (0.75f, wheelBlur)); g.drawImage (wh, (int) L::wheel.getX(), (int) L::wheel.getY(), 140, 580, 16 * 140, 0, 140, 580); g.setOpacity (1.0f); } }
     static const char* n[4] = { "VOLUME", "CUTOFF", "ATTACK", "RELEASE" }; text (g, n[jlimit (0, 3, (int) proc.uiState.getProperty ("wheel", 0))], L::wheel.getCentreX(), 1626, 40, col[eInk], 1, 1);
 }
 
@@ -288,10 +316,13 @@ void HitchordEditor::timerCallback()
     if (any) { repaintScreen(); ask (px ({ 60, 900, 960, 780 })); }
 
     // molette : la position affichee suit le reglage
-    static const char* wid[4] = { "volume", "cutoff", "attack", "release" }; const float wv = par (wid[jlimit (0, 3, (int) proc.uiState.getProperty ("wheel", 0))])->getValue(); if (std::abs (wv - wheelPos) > 1e-4f) { wheelPos = wv; ask (px (L::wheel.expanded (30, 60))); }
+    static const char* wid[4] = { "volume", "cutoff", "attack", "release" }; const float wv = par (wid[jlimit (0, 3, (int) proc.uiState.getProperty ("wheel", 0))])->getValue(); const float crans = std::abs (wv - wheelPos) * 12.0f, blur = jmax (jlimit (0.0f, 1.0f, (crans - 0.15f) / 0.6f), wheelBlur < 0.02f ? 0.0f : wheelBlur * 0.6f);
+    if (std::abs (wv - wheelPos) > 1e-4f || blur != wheelBlur) { wheelPos = wv; wheelBlur = blur; ask (px (L::wheel.expanded (30, 60))); }
     // joystick
-    const int d = uiDir != 0 || stickHeld ? uiDir : e.disp.stick.load(); const float tg = d != 0 ? 1.0f : 0.0f; if (d != 0 && d != shownDir) { shownDir = d; stickAmt = jmin (stickAmt, 0.5f); ask (px ({ 60, 900, 960, 780 })); }
-    if (std::abs (stickAmt - tg) > 0.001f) { stickAmt = tg > stickAmt ? jmin (tg, stickAmt + 0.4f) : jmax (tg, stickAmt - 0.4f); if (stickAmt <= 0.001f) shownDir = 0; ask (px ({ 60, 900, 960, 780 })); }
+    const int d = uiDir != 0 || stickHeld ? uiDir : e.disp.stick.load(); const float an = (float) (d - 1) * MathConstants<float>::pi / 4.0f, tx = d ? std::sin (an) : 0.0f, ty = d ? -std::cos (an) : 0.0f;
+    if (d != shownDir) { shownDir = d; ask (px ({ 60, 900, 960, 780 })); }
+    stickX += (tx - stickX) * 0.5f; stickY += (ty - stickY) * 0.5f; if (std::abs (tx - stickX) + std::abs (ty - stickY) < 0.04f) { stickX = tx; stickY = ty; }       // glisse vers sa place, sans saut
+    if (const int f = stickFrameFor (stickX, stickY); f != stickFrame) { stickFrame = f; ask (px ({ 60, 900, 960, 780 })); }
     if (stickHeld && uiDir != 0 && page != pgHome && groupOf (page) >= 0 && e.disp.keys.load() == 0 && ++navTick > 10) { navTick = 5; navigate (uiDir); }
     // touches
     uint32_t ks = e.disp.keys.load() | (uiKey >= 0 ? 1u << uiKey : 0); for (int i = 0; i < 7; ++i) if (e.keyLock[i].load()) ks |= 1u << (8 + i); if (ks != lastKeys) { const auto ch = ks ^ lastKeys; lastKeys = ks; for (int i = 0; i < 7; ++i) if (ch >> i & 1 || ch >> (8 + i) & 1) ask (px (L::key (i).expanded (34))); repaintScreen(); }
