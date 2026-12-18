@@ -5,5 +5,9 @@ Creative Commons CC0 1.0 (domaine public volontaire)
   carillon a main, verres frottes, vibraphone a l'archet, orgue
 - VSCO 2 Community Edition (github.com/sgossner/VSCO-2-CE) : violoncelles, altos, violons
 - Jeff Learman, version GM (github.com/sfzinstruments/Discord-SFZ-GM-Bank) : piano electrique a lamelles
+- Piano FB, Piotr Barcz / FreePats (github.com/freepats/old-piano-FB) : piano droit ancien Francis Bacon
+
+Cree pour Hitchord
+- Piano jouet : modele physique de tiges d'acier frappees (tools/make_toy.py), aucun enregistrement.
 
 Modifies pour Hitchord : attaque calee, hauteur mesuree, niveau egalise, boucles fondues, OGG Vorbis (tools/make_samples.py).

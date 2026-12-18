@@ -81,4 +81,15 @@ for l in open(D+'005-Electric Piano 1.sfz'):
     if r!=SR: g=gcd(r,SR); y=resample_poly(y,SR//g,r//g)
     y=onset(np.repeat(y[:,None],2,1)); Z.append((pitch(y,int(m[4])),int(m[2]),int(m[3]),y[:,:1]))
 for i,(r,lo,hi,y) in enumerate(Z): print('rhodes',round(r,2),lo,hi,round(len(y)/SR,1)); put('rhodes',i,y,r,0,0 if i==0 else lo,127 if i==len(Z)-1 else hi,q=.6)
+# Piano jouet modelise (tools/make_toy.py) : une tige tous les deux demi-tons, accord d'origine garde a quelques cents
+import make_toy
+gg=np.random.default_rng(7); T=list(range(45,100,2))
+for i,n in enumerate(T): y=make_toy.rod(n+float(np.clip(gg.normal(0,.045),-.09,.09)),100+n); m=int(.2*len(y)); y[-m:]*=np.linspace(1,0,m)[:,None]; put('toy',i,y,n,0,0 if i==0 else n,127 if i==len(T)-1 else n+1,q=.6)
+# Piano droit ancien (Francis Bacon, CC0) : le desaccord naturel entre les cordes est dans l'enregistrement ; l'ecart d'une note a l'autre est garde, limite a 7 cents
+W=sorted([(nm(os.path.basename(f)),f) for f in glob.glob(SRC+'/oldpiano/samples/*.flac')]); W=[w for w in W if 28<=w[0]<=100]; D=[]
+for n,f in W: x=onset(load(f)); D.append((n,x,pitch(x,n)))
+med=np.median([p-n for n,_,p in D]); D=D[::2] if len(D)>40 else D
+for i,(n,x,p) in enumerate(D):
+    e=p-n-med; loc=np.median([q-k-med for k,_,q in D[max(0,i-3):i+4]]); w=float(np.clip(e-loc,-.07,.07)); y=x[:int(pd(n)*SR)].copy(); m=int(.35*len(y)); y[-m:]*=(np.cos(np.linspace(0,np.pi/2,m))**1.5)[:,None]
+    lo=0 if i==0 else (D[i-1][0]+n)//2+1; hi=127 if i==len(D)-1 else (n+D[i+1][0])//2; print('worn',n,'mesure %.2f'%p,'ecart garde %+.0f cents'%(w*100),lo,hi,'%.1fs'%(len(y)/SR)); put('worn',i,y,p-w,0,lo,hi,q=.6)
 open(OUT+'/samples.txt','w').write('\n'.join(man)+'\n'); print(len(man),'fichiers',round(tot/1e6,2),'Mo')

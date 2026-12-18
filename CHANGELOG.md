@@ -1,5 +1,14 @@
 # Changelog Hitchord
 
+## 1.2.0 - 18 decembre 2026
+Demande : « je veux plus de sons synthe type Moog, des grosses nappes epaisses et d'autres idem mais legerement sature [...] ajouter un piano toy et piano droit legerement desaccorde. prends des sons de grande qualite ».
+- Nouveau moteur analogique (Analog.h) : jusqu'a 8 oscillateurs par note avec derive lente, filtre en echelle 24 dB non lineaire par canal, frequence double, variations d'une note a l'autre.
+- 14 sons ANALOG. Epais : Ladder Pad, Monolith, Velour, Slow Titan, Amber Strings, Fat Poly, Pulse Choir, Sub Cathedral. Satures : Burnt Pad, Molten Titan, Rust Strings, Furnace, Torn Velvet, Doom Ladder (saturation par note, puis colle legere sur l'accord, graves preserves).
+- Worn Upright : vrai piano droit ancien Francis Bacon (CC0, FreePats), desaccord naturel garde.
+- Toy Piano : modele physique de tiges frappees (aucun enregistrement libre de piano jouet a licence claire).
+- Page SOUNDS : onglets ALL, KEYS, ANALOG, AMBIENT, SYNTH, OTHER.
+- 16 presets de plus, dont 13 ANALOG.
+
 ## 1.1.0 - 18 decembre 2026
 Demande : « regarde sur internet pour integrer des sons de clavier de grande qualite surtout pour les synth ambiant ».
 - 25 nouveaux sons (53 en tout). Les 28 premiers ne changent pas, les projets existants non plus.

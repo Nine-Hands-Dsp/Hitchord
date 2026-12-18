@@ -22,10 +22,12 @@ inline float fastSin (float x)                                             // x 
 }
 struct Rng { uint32_t s = 0x1234567; float operator()() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (float) (int32_t) s * 4.6566129e-10f; } };
 
-enum Eng : uint8_t { VA, FM, ADD, PLUCK, VOX, NOISE, SMP, MS };
+enum Eng : uint8_t { VA, FM, ADD, PLUCK, VOX, NOISE, SMP, MS, LAD };
 enum Wave : uint8_t { wSaw, wSqr, wTri, wSin, wOff };
 
 struct Layer { int bank = -1; float gain = 1, st = 0, cents = 0, in = 0, hz = 0, dep = 0, ph = 0; };   // in : entree retardee (s) ; hz / dep : respiration du niveau
+
+struct Vco { Wave w = wOff; float st = 0, cents = 0, lvl = 0; bool pair = false; float pwm = 0; };     // pair : deux oscillateurs desaccordes de part et d'autre, un a gauche, un a droite
 
 struct Patch
 {
@@ -38,6 +40,7 @@ struct Patch
     // enveloppe (s), vibrato propre, tremolo propre, gain
     float a = 0.005f, d = 0.3f, s = 0.8f, r = 0.25f, vib = 0, vibHz = 5.2f, trem = 0, tremHz = 5, gain = 1;
     Layer lay[3]; float velCut = 0, mvHz = 0, mvOct = 0, frise = 0; bool autoPan = false;   // banques : brillance selon la velocite (oct.), mouvement lent du filtre, montee du filtre (s)
+    Vco vco[4]; float drive = 1, sat = 0, bus = 0, fsus = 0;                // analogique : attaque du filtre en echelle, saturation par voix, colle sur l'accord, maintien de l'enveloppe de filtre
     int var = 0;                                                            // variante propre au moteur
 };
 
@@ -106,6 +109,26 @@ inline const std::vector<Patch>& patches()
         { auto& q = ms ("Replicant Brass","AMBIENT",{ { bSilk, 1, 0, -6 }, { bSilk, 1, 0, 6 }, { bWarm, 0.5f, -12 } }, 0.22f, 2, 0.8f, 1.6f, 0.483f); q.cut = 480; q.track = 0.5f; q.fenv = 2.3f; q.fdec = 2.4f; q.frise = 0.45f; q.res = 0.2f; q.velCut = 0.8f; q.vib = 0.06f; q.vibHz = 5.0f; }
         { auto& q = ms ("Crystal Dawn","AMBIENT",{ { bChime, 1, 0 }, { bCrystal, 0.6f, 0, 0, 0.8f, 0.11f, 0.5f }, { bOoh, 0.5f, 0, 0, 1.6f } }, 0.002f, 1, 1, 3.0f, 0.744f); q.cut = 9000; q.velCut = 0.8f; }
         { auto& q = ms ("Tape Memory","AMBIENT",{ { bEns, 1, 0 }, { bHollow, 0.6f, 0, 8, 0, 0.14f, 0.6f }, { bFzFelt, 0.35f, 12, 0, 1.0f } }, 0.18f, 2, 0.85f, 1.4f, 0.618f); q.cut = 2000; q.vib = 0.16f; q.vibHz = 0.7f; q.mvHz = 0.2f; q.mvOct = 0.3f; }
+        // ---- analogiques epais : trois a quatre groupes d'oscillateurs, filtre en echelle non lineaire a 24 dB (Analog.h)
+        auto an = [&] (const char* n, std::initializer_list<Vco> o, float cut, float res, float drive, float a, float r) -> Patch&
+        { auto& q = add (n, "ANALOG", LAD); int i = 0; for (auto& y : o) q.vco[i++] = y; q.cut = cut; q.res = res; q.drive = drive; q.a = a; q.d = 1.5f; q.s = 1; q.r = r; q.track = 0.35f; q.velCut = 0.5f; q.mvHz = 0.07f; q.mvOct = 0.3f; return q; };
+        { auto& q = an ("Ladder Pad",     { { wSaw, 0, 0, 0.8f }, { wSaw, 0, 9, 0.8f, true }, { wSaw, -12, 5, 0.7f, true } }, 620, 0.22f, 0.9f, 0.45f, 1.6f); q.fenv = 1.3f; q.frise = 0.8f; q.fdec = 2.5f; q.fsus = 0.55f; q.gain = 0.1965f; }
+        { auto& q = an ("Monolith",       { { wSaw, 0, 7, 0.8f, true }, { wSaw, -12, 4, 0.9f, true }, { wSqr, -12, 0, 0.5f }, { wTri, -24, 0, 0.55f } }, 430, 0.18f, 1.2f, 0.3f, 1.8f); q.fenv = 1.5f; q.frise = 0.5f; q.fdec = 3.0f; q.fsus = 0.5f; q.gain = 0.1534f; }
+        { auto& q = an ("Velour",         { { wTri, 0, 3, 1.0f, true }, { wSaw, 0, 12, 0.6f, true }, { wSqr, -12, 4, 0.4f, true, 0.3f } }, 520, 0.10f, 0.8f, 0.6f, 2.2f); q.fenv = 0.7f; q.frise = 1.2f; q.fdec = 3; q.fsus = 0.7f; q.gain = 0.2000f; }
+        { auto& q = an ("Slow Titan",     { { wSaw, 0, 13, 0.9f, true }, { wSaw, -12, 7, 0.9f, true }, { wSaw, 7, 4, 0.28f, true }, { wSqr, -24, 0, 0.35f } }, 260, 0.30f, 1.2f, 0.5f, 3.0f); q.fenv = 3.0f; q.frise = 3.2f; q.fdec = 5; q.fsus = 0.7f; q.mvHz = 0.05f; q.mvOct = 0.4f; q.gain = 0.1867f; }
+        { auto& q = an ("Amber Strings",  { { wSaw, 0, 8, 0.8f, true }, { wSaw, 0, 18, 0.7f, true }, { wSaw, 12, 6, 0.3f, true } }, 1500, 0.08f, 0.7f, 0.5f, 1.8f); q.fenv = 0.6f; q.frise = 0.9f; q.fdec = 3; q.fsus = 0.7f; q.vib = 0.05f; q.gain = 0.2800f; }
+        { auto& q = an ("Fat Poly",       { { wSaw, 0, 0, 0.9f }, { wSaw, 0, 8, 0.8f, true }, { wSqr, -12, 3, 0.7f, true } }, 480, 0.28f, 1.1f, 0.004f, 0.45f); q.fenv = 2.5f; q.frise = 0; q.fdec = 0.7f; q.fsus = 0.28f; q.d = 1.4f; q.s = 0.75f; q.velCut = 1.0f; q.mvOct = 0.1f; q.gain = 0.1965f; }
+        { auto& q = an ("Pulse Choir",    { { wSqr, 0, 6, 0.8f, true, 0.9f }, { wSqr, -12, 4, 0.5f, true, 0.6f }, { wSaw, 0, 14, 0.45f, true } }, 760, 0.45f, 0.8f, 0.7f, 2.0f); q.fenv = 0.8f; q.frise = 1.4f; q.fdec = 3; q.fsus = 0.6f; q.mvHz = 0.09f; q.mvOct = 0.6f; q.gain = 0.2333f; }
+        { auto& q = an ("Sub Cathedral",  { { wSaw, 0, 10, 0.7f, true }, { wTri, -12, 2, 1.0f, true }, { wSaw, -24, 3, 0.6f, true }, { wSqr, 12, 7, 0.16f, true, 0.4f } }, 360, 0.24f, 1.0f, 0.9f, 4.0f); q.fenv = 1.4f; q.frise = 2.0f; q.fdec = 4; q.fsus = 0.65f; q.mvHz = 0.04f; q.mvOct = 0.7f; q.gain = 0.1836f; }
+        // les memes familles, poussees : saturation asymetrique par voix, puis colle legere sur l'accord entier
+        { auto& q = an ("Burnt Pad",      { { wSaw, 0, 0, 0.8f }, { wSaw, 0, 10, 0.8f, true }, { wSaw, -12, 6, 0.7f, true } }, 640, 0.25f, 1.9f, 0.45f, 1.7f); q.fenv = 1.2f; q.frise = 0.8f; q.fdec = 2.5f; q.fsus = 0.55f; q.sat = 1.8f; q.bus = 1.2f; q.gain = 0.1167f; }
+        { auto& q = an ("Molten Titan",   { { wSaw, 0, 12, 0.9f, true }, { wSaw, -12, 7, 1.0f, true }, { wSqr, -12, 0, 0.5f }, { wSaw, -24, 3, 0.4f, true } }, 280, 0.34f, 2.3f, 0.4f, 2.6f); q.fenv = 2.6f; q.frise = 2.4f; q.fdec = 4; q.fsus = 0.65f; q.sat = 1.9f; q.bus = 1.6f; q.mvHz = 0.05f; q.mvOct = 0.45f; q.gain = 0.1047f; }
+        { auto& q = an ("Rust Strings",   { { wSaw, 0, 9, 0.8f, true }, { wSaw, 0, 20, 0.7f, true }, { wSaw, -12, 8, 0.5f, true } }, 1250, 0.12f, 1.6f, 0.4f, 1.6f); q.fenv = 0.6f; q.frise = 0.8f; q.fdec = 3; q.fsus = 0.6f; q.sat = 1.6f; q.bus = 1.5f; q.vib = 0.06f; q.gain = 0.1333f; }
+        { auto& q = an ("Furnace",        { { wSqr, 0, 7, 0.8f, true, 0.5f }, { wSaw, -12, 6, 0.9f, true }, { wSaw, 0, 15, 0.6f, true } }, 480, 0.48f, 2.6f, 0.02f, 0.9f); q.fenv = 1.9f; q.frise = 0.05f; q.fdec = 1.2f; q.fsus = 0.45f; q.sat = 2.0f; q.bus = 1.6f; q.velCut = 0.9f; q.gain = 0.0957f; }
+        { auto& q = an ("Torn Velvet",    { { wTri, 0, 4, 1.0f, true }, { wSaw, 0, 13, 0.7f, true }, { wSqr, -12, 5, 0.5f, true, 0.4f } }, 560, 0.14f, 2.0f, 0.7f, 2.4f); q.fenv = 0.8f; q.frise = 1.5f; q.fdec = 3; q.fsus = 0.7f; q.sat = 1.5f; q.bus = 1.0f; q.mvHz = 0.06f; q.mvOct = 0.5f; q.gain = 0.1067f; }
+        { auto& q = an ("Doom Ladder",    { { wSaw, 0, 6, 0.8f, true }, { wSaw, -12, 8, 1.0f, true }, { wSqr, -24, 4, 0.8f, true }, { wSaw, 7, 5, 0.3f, true } }, 340, 0.36f, 2.8f, 0.06f, 2.0f); q.fenv = 1.8f; q.frise = 0.3f; q.fdec = 3.5f; q.fsus = 0.5f; q.sat = 2.2f; q.bus = 1.6f; q.mvHz = 0.06f; q.mvOct = 0.5f; q.gain = 0.1000f; }
+        ms ("Toy Piano","KEYS",{ { bToy, 1, 0 } }, 0.0005f, 1, 1, 0.5f, 1.081f).velCut = 0.8f;
+        { auto& q = ms ("Worn Upright","KEYS",{ { bWorn, 1, 0 } }, 0.001f, 1, 1, 0.4f, 1.120f); q.cut = 8500; q.velCut = 1.2f; }
         return v;
     }();
     return p;
@@ -125,16 +148,21 @@ inline float blep (float t, float dt)
     return 0.0f;
 }
 
+} // namespace hc
+#include "Analog.h"
+namespace hc
+{
 struct Voice
 {
     const Patch* p = nullptr;
     int note = -1, age = 0, group = 0; bool on = false, held = false, bass = false;
     float vel = 1, pitch = 60, target = 60, env = 0, sr = 48000, t = 0, fe = 0, lfo = 0, trL = 0, pan = 0;
-    int stage = 0;
+    int stage = 0; Eng lastEng = VA;
     float ph[10] {}, amp[10] {}, dk[10] {}, fb1 = 0;
     float ic1[2] {}, ic2[2] {}, bp[3][2] {}, dc = 0, dcx = 0;
     std::vector<float> dl; int dlN = 0, dlP = 0; float dlF = 0, ap = 0, apx = 0;
     double sp = 0; const Zone* zn[3] {}; double zp[3] {}; float zg[3] {}, rise = 0; bool pending = false;
+    AnalogVoice ana;
     Rng rng;
 
     void prepare (float s) { sr = s; dl.assign ((size_t) (s / 18.0f) + 8, 0.0f); on = false; }
@@ -151,6 +179,8 @@ struct Voice
         const float f0 = midiHz ((float) n);
         if (pa.eng == ADD) setupAdd (f0);
         if (pa.eng == PLUCK) setupPluck (f0);
+        if (pa.eng == LAD) ana.start (soft && lastEng == LAD, rng);
+        lastEng = pa.eng;
         if (pa.eng == MS)
         {
             rise = pa.frise > 0 ? 0.0f : 1.0f; trL = 0; pending = true; resolve (c);
@@ -243,6 +273,7 @@ struct Voice
         const float gL = std::sqrt (0.5f * (1.0f - pan)) * 1.414f, gR = std::sqrt (0.5f * (1.0f + pan)) * 1.414f;
         // filtre (VA)
         const float cut = juce::jlimit (40.0f, sr * 0.45f, q.cut * std::exp2 (q.track * (pn - 60.0f) / 12.0f + q.fenv * fe * (0.55f + 0.45f * vel)));
+        if (q.eng == LAD) { renderAnalog (L, R, n, c, pn, ka, kd, S, kr, gL, gR); return; }
         if (q.eng == MS) { renderBanks (L, R, n, c, pn, ka, kd, S, kr, kf, gL, gR); return; }
         const float g = std::tan (3.14159f * cut / sr), k = 2.0f - 1.9f * q.res, a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
         const float det = std::exp2 (q.det / 1200.0f), dtB = dt * std::exp2 (q.st2 / 12.0f);
@@ -375,6 +406,25 @@ struct Voice
         t += (float) n / sr; ++age;
     }
 
+    void renderAnalog (float* L, float* R, int n, const SynthCtl& c, float pn, float ka, float kd, float S, float kr, float gL, float gR)
+    {
+        const auto& q = *p; float bl[32], br[32]; const float dtS = (float) n / sr;
+        // enveloppe de filtre : montee, chute vers le maintien (blocs de 0,7 ms, coupure interpolee dans le filtre)
+        if (age == 0) { fe = q.frise > 0 ? 0.0f : 1.0f; rise = q.frise > 0 ? 0.0f : 1.0f; }
+        if (rise < 1.0f) { rise = juce::jmin (1.0f, rise + dtS / q.frise); fe = rise * rise * (3.0f - 2.0f * rise); } else fe += (q.fsus - fe) * (1.0f - std::exp (-dtS / q.fdec * 1.6f));
+        const float oct = q.track * (pn - 60.0f) / 12.0f + q.fenv * fe * (0.6f + 0.4f * vel) + q.velCut * (vel - 0.75f) * 2.0f + q.mvOct * fastSin (t * q.mvHz + (float) note * 0.21f) + ana.tol * 0.06f;
+        ana.render (bl, br, n, q, pn, juce::jlimit (50.0f, 16000.0f, q.cut * std::exp2 (oct)), sr, t, c.stereo && ! bass, rng);
+        const float out = q.gain * (0.35f + 0.65f * vel) * (bass ? 1.25f : 1.0f);
+        for (int i = 0; i < n; ++i)
+        {
+            if (stage == 0) { env += ka; if (env >= 1.0f) { env = 1.0f; stage = 1; } }
+            else if (stage == 1) env += (S - env) * kd;
+            else { env -= env * kr; if (env < 0.0004f) { kill(); return; } }
+            const float a = stage == 0 && q.a > 0.05f ? env * env * (3.0f - 2.0f * env) : env, e = a * out; L[i] += bl[i] * e * gL; R[i] += br[i] * e * gR;
+        }
+        t += dtS; ++age;
+    }
+
     void renderBanks (float* L, float* R, int n, const SynthCtl& c, float pn, float ka, float kd, float S, float kr, float kf, float gL, float gR)
     {
         if (pending) { resolve (c); if (pending) { if (! held) kill(); return; } if (! on) return; }
@@ -422,7 +472,7 @@ class Synth
 public:
     static constexpr int numVoices = 18;
     SynthCtl ctl;
-    void prepare (float sr) { for (auto& v : voices) v.prepare (sr); last = -1; }
+    void prepare (float sr) { srate = sr; for (auto& v : voices) v.prepare (sr); last = -1; }
     void setPatch (int s)
     {
         static const Patch smp = [] { Patch q { "Sample","USER",SMP }; q.a = 0.002f; q.d = 1; q.s = 1; q.r = 0.12f; q.gain = 1; return q; }();
@@ -444,6 +494,18 @@ public:
     bool active() const { for (auto& v : voices) if (v.on) return true; return false; }
     // gA / gB : niveaux des groupes 1 et 2 (passage d'un accord a l'autre)
     void render (float* L, float* R, float* bL, float* bR, int n, float gA = 1, float gB = 1)
+    {
+        if (patch->bus > 0)                                                 // colle : l'accord entier traverse une saturation douce, les graves passent a cote
+        {
+            float tl[32] {}, tr[32] {}; renderVoices (tl, tr, bL, bR, n, gA, gB); const float k = patch->bus * 1.6f, b0 = 0.12f, o = std::tanh (b0), lp = 1.0f - std::exp (-twoPi * 170.0f / srate);
+            for (int i = 0; i < n; ++i) for (int ch = 0; ch < 2; ++ch)
+            { const float x = (ch ? tr : tl)[i]; low[ch] += lp * (x - low[ch]); const float y = low[ch] + (std::tanh ((x - low[ch]) * k + b0) - o) / (k * 0.72f); dcY[ch] = y - dcX[ch] + 0.9985f * dcY[ch]; dcX[ch] = y; (ch ? R : L)[i] += dcY[ch]; }
+            return;
+        }
+        renderVoices (L, R, bL, bR, n, gA, gB);
+    }
+    float srate = 48000, low[2] {}, dcX[2] {}, dcY[2] {};
+    void renderVoices (float* L, float* R, float* bL, float* bR, int n, float gA, float gB)
     {
         for (auto& v : voices)
         {
