@@ -25,7 +25,7 @@ struct Bank
     }
 };
 
-enum BankId { bGrand, bFelt, bRhodes, bTx, bChime, bGlass, bBow, bOrgan, bStr, numSampled,
+enum BankId { bGrand, bFelt, bRhodes, bTx, bChime, bGlass, bBow, bOrgan, bStr, bToy, bWorn, numSampled,
               bWarm = numSampled, bSilk, bHollow, bAah, bOoh, bPipes, bMetal, bAir, bDeep, bEns, bFifth, bCrystal,
               bFzGrand, bFzFelt, bFzRhodes, bFzGlass, bFzStr, bFzBow, numBanks };
 
@@ -52,7 +52,7 @@ private:
 
     static Bank* sampled (int id)
     {
-        static const char* const names[numSampled] = { "grand","felt","rhodes","txep","chime","glass","bowvib","organ","str" };
+        static const char* const names[numSampled] = { "grand","felt","rhodes","txep","chime","glass","bowvib","organ","str","toy","worn" };
         auto* bk = new Bank; juce::OggVorbisAudioFormat fmt;
         for (auto& line : juce::StringArray::fromLines (juce::String::fromUTF8 (BinaryData::samples_txt, BinaryData::samples_txtSize)))
         {

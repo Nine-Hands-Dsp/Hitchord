@@ -108,6 +108,22 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "Cassette Memory","AMBIENT","sound=52,tape=3,tapeamt=0.6,reverb=6,reverbamt=0.45,joymode=1,bass=1" },
         { "Concert Hall","KEYS","sound=28,reverb=2,reverbamt=0.3,human=0.2" },
         { "Suitcase Lounge","KEYS","sound=30,chorus=2,chorusamt=0.35,reverb=3,reverbamt=0.25,bass=1,joymode=1" },
+        { "Ladder Horizon","ANALOG","sound=53,reverb=5,reverbamt=0.35,bass=1,vlead=1" },
+        { "Black Monolith","ANALOG","sound=54,scale=1,key=2,reverb=5,reverbamt=0.35,bass=1,vlead=1" },
+        { "Velour Night","ANALOG","sound=55,reverb=8,reverbamt=0.3,chorus=2,chorusamt=0.25,spread=1,vlead=1" },
+        { "Titan Rising","ANALOG","sound=56,scale=1,key=9,reverb=8,reverbamt=0.35,bass=1,vlead=1" },
+        { "Amber Machine","ANALOG","sound=57,reverb=5,reverbamt=0.35,chorus=3,chorusamt=0.4,spread=1,vlead=1" },
+        { "Fat Poly Stab","ANALOG","sound=58,scale=1,key=0,reverb=2,reverbamt=0.2,delay=2,delayamt=0.2,bass=1" },
+        { "Sunken Cathedral","ANALOG","sound=60,scale=1,key=2,reverb=8,reverbamt=0.4,bass=1,vlead=1" },
+        { "Burnt Horizon","ANALOG","sound=61,reverb=5,reverbamt=0.35,bass=1,vlead=1" },
+        { "Molten Sky","ANALOG","sound=62,scale=1,key=4,reverb=8,reverbamt=0.3,bass=1,vlead=1" },
+        { "Rust Orchestra","ANALOG","sound=63,scale=1,key=7,reverb=5,reverbamt=0.35,spread=1,vlead=1" },
+        { "Furnace Riff","ANALOG","sound=64,scale=1,key=2,reverb=1,reverbamt=0.2,bass=1" },
+        { "Torn Velvet Haze","ANALOG","sound=65,reverb=8,reverbamt=0.35,tape=3,tapeamt=0.3,vlead=1,spread=1" },
+        { "Doom Procession","ANALOG","sound=66,scale=1,key=0,octave=1,reverb=5,reverbamt=0.35,bass=1,vlead=1" },
+        { "Toy Box","KEYS","sound=67,reverb=1,reverbamt=0.25,human=0.3" },
+        { "Haunted Nursery","KEYS","sound=67,scale=1,key=9,reverb=7,reverbamt=0.4,delay=2,delayamt=0.25,tape=3,tapeamt=0.4,human=0.4" },
+        { "Bar At Closing Time","KEYS","sound=68,scale=1,key=0,reverb=1,reverbamt=0.2,tape=2,tapeamt=0.3,human=0.4,joymode=1" },
         { "Init","INIT","sound=0" } };
     return p;
 }
