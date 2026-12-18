@@ -1,5 +1,14 @@
 # Changelog Hitchord
 
+## 1.1.0 - 18 decembre 2026
+Demande : « regarde sur internet pour integrer des sons de clavier de grande qualite surtout pour les synth ambiant ».
+- 25 nouveaux sons (53 en tout). Les 28 premiers ne changent pas, les projets existants non plus.
+- Vrais instruments, echantillons libres CC0 (VCSL, VSCO 2 CE, piano electrique de Jeff Learman ; voir assets/samples/LICENCES.txt) : piano de concert a 2 forces de jeu, piano feutre, piano electrique, piano FM, carillon, section de cordes, orgue, verres frottes, vibraphone a l'archet.
+- 16 nappes AMBIENT : moteur spectral (12 banques calculees, boucles parfaites, stereo reelle), gel d'instruments reels (piano, verre, cordes, vibraphone), jusqu'a 3 couches qui respirent, filtre a mouvement lent propre a chaque note.
+- 2 reverbs : Shimmer (la queue monte d'une octave) et Cosmos (16 s).
+- 18 presets, dont 16 AMBIENT. Banques chargees en arriere-plan et partagees entre les instances.
+- Ecartes : banques a licence floue ou non commerciale.
+
 ## 1.0.1 - 18 decembre 2026
 Demande : « le joystick bouge bizarrement a sa base ».
 - La boule striee qui tournait d'un bloc est remplacee par un soufflet en caoutchouc : pied immobile, plis qui s'inclinent avec la tige.

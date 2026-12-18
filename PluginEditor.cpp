@@ -264,9 +264,9 @@ void HitchordEditor::drawRows (Graphics& g)
 }
 void HitchordEditor::drawSounds (Graphics& g)
 {
-    const int cur = (int) val ("sound"); scroll = jlimit (0, 14 - 6, scroll);
-    for (int i = 0; i < 12; ++i) { const int s = scroll * 2 + i; const R r (34.0f + (float) (i % 2) * 584.0f, 102.0f + (float) (i / 2) * 78.0f, 574, 72); const bool on = s == cur, hot = r.contains (hover); if (on || hot) { g.setColour (on ? col[eLed] : cTile); g.fillRoundedRectangle (r, 14); } const auto& p = hc::patches()[(size_t) s]; text (g, p.name, r.getX() + 22, r.getY() + 51, 46, on ? inkOn (col[eLed]) : col[eScreen], on ? 2 : 1, 0, 370); text (g, p.cat, r.getRight() - 18, r.getY() + 49, 34, on ? inkOn (col[eLed]) : cGrey, 1, 2); }
-    g.setColour (cLine); g.fillRoundedRectangle (1212, 104, 9, 462, 4); g.setColour (cGrey); g.fillRoundedRectangle (1212, 104 + 462.0f * (float) scroll / 14.0f, 9, 462.0f * 6.0f / 14.0f, 4);
+    const int cur = (int) val ("sound"); const int rowsN = (hc::numFactorySounds + 1) / 2; scroll = jlimit (0, rowsN - 6, scroll);
+    for (int i = 0; i < 12; ++i) { const int s = scroll * 2 + i; if (s >= hc::numFactorySounds) break; const R r (34.0f + (float) (i % 2) * 584.0f, 102.0f + (float) (i / 2) * 78.0f, 574, 72); const bool on = s == cur, hot = r.contains (hover); if (on || hot) { g.setColour (on ? col[eLed] : cTile); g.fillRoundedRectangle (r, 14); } const auto& p = hc::patches()[(size_t) s]; text (g, p.name, r.getX() + 22, r.getY() + 51, 46, on ? inkOn (col[eLed]) : col[eScreen], on ? 2 : 1, 0, 370); text (g, p.cat, r.getRight() - 18, r.getY() + 49, 34, on ? inkOn (col[eLed]) : cGrey, 1, 2); }
+    g.setColour (cLine); g.fillRoundedRectangle (1212, 104, 9, 462, 4); g.setColour (cGrey); g.fillRoundedRectangle (1212, 104 + 462.0f * (float) scroll / (float) rowsN, 9, 462.0f * 6.0f / (float) rowsN, 4);
 }
 void HitchordEditor::drawModes (Graphics& g) { const int cur = (int) val ("mode"); for (int i = 0; i < hc::numModes; ++i) button (g, modeCell (i), String (hc::modeNames[i]).toUpperCase(), i == cur, modeCell (i).contains (hover), 50); }
 void HitchordEditor::drawMixer (Graphics& g)
@@ -344,7 +344,7 @@ int HitchordEditor::dirAt (P f) const { const float x = f.x - L::jx, y = f.y - L
 void HitchordEditor::stickTo (int d) { const bool nav = page != pgHome && groupOf (page) >= 0 && proc.engine.disp.keys.load() == 0 && stickHeld; if (d == uiDir) return; uiDir = d; if (nav) { navTick = 0; if (d) navigate (d); } else proc.engine.joy = d; }
 void HitchordEditor::navigate (int d)
 {
-    if (page == pgSounds) { if (d == 1) stepPar ("sound", -2, false); if (d == 5) stepPar ("sound", 2, false); if (d == 3) stepPar ("sound", 1, false); if (d == 7) stepPar ("sound", -1, false); scroll = jlimit (0, 8, (int) val ("sound") / 2 - 2); return; }
+    if (page == pgSounds) { if (d == 1) stepPar ("sound", -2, false); if (d == 5) stepPar ("sound", 2, false); if (d == 3) stepPar ("sound", 1, false); if (d == 7) stepPar ("sound", -1, false); scroll = jlimit (0, (hc::numFactorySounds + 1) / 2 - 6, (int) val ("sound") / 2 - 2); return; }
     if (page == pgModes) { if (d == 3 || d == 5) stepPar ("mode", d == 3 ? 1 : 4, true); if (d == 7 || d == 1) stepPar ("mode", d == 7 ? -1 : -4, true); return; }
     const auto& rs = rows (page); const int n = (int) rs.size(); if (n == 0) return; if (d == 1) rowSel = jmax (0, rowSel - 1); if (d == 5) rowSel = jmin (n - 1, rowSel + 1); if (rowSel < scroll) scroll = rowSel; if (rowSel > scroll + 4) scroll = rowSel - 4;
     if (d == 3 || d == 7) { const auto& r = rs[(size_t) rowSel]; stepPar (r.id ? r.id : r.amt, d == 3 ? 1 : -1, true); } repaintScreen();
@@ -356,7 +356,7 @@ void HitchordEditor::fnButton (int i)
     {
         int kk = 0; while (! (ks >> kk & 1)) ++kk; auto& e = proc.engine; if (i == 0) { e.keyInv[kk] = (e.keyInv[kk].load() + 1) % 3; status ("Chord " + String (kk + 1) + "  Inversion " + String (e.keyInv[kk].load())); } else { e.keyOct[kk] = jlimit (-2, 2, e.keyOct[kk].load() + (i == 1 ? -1 : 1)); status ("Chord " + String (kk + 1) + "  Octave " + String (e.keyOct[kk].load())); } return;
     }
-    const auto& t = tabSets()[(size_t) i]; int next = t[0].first; for (size_t j = 0; j < t.size(); ++j) if (t[j].first == page) next = j + 1 < t.size() ? t[j + 1].first : (int) pgHome; setPage (next); if (next == pgSounds) scroll = jlimit (0, 8, (int) val ("sound") / 2 - 2);
+    const auto& t = tabSets()[(size_t) i]; int next = t[0].first; for (size_t j = 0; j < t.size(); ++j) if (t[j].first == page) next = j + 1 < t.size() ? t[j + 1].first : (int) pgHome; setPage (next); if (next == pgSounds) scroll = jlimit (0, (hc::numFactorySounds + 1) / 2 - 6, (int) val ("sound") / 2 - 2);
 }
 PopupMenu HitchordEditor::trackSounds (int t) const             // son d'une boucle deja enregistree (500 + son), ou kit pour une piste de batterie
 {
@@ -380,7 +380,7 @@ void HitchordEditor::mouseDown (const MouseEvent& e)
 void HitchordEditor::screenDown (P p, const MouseEvent& e)
 {
     const bool pop = e.mods.isPopupMenu(); auto& eng = proc.engine; const int mode = (int) val ("mode"); const bool home = page == pgHome, mix = page == pgMixer || (home && mode == hc::mMixer);
-    if (! home && p.y < 90) { if (p.x > 1110) { setPage (pgHome); return; } const auto& t = tabSets()[(size_t) groupOf (page)]; for (int i = (int) t.size() - 1; i >= 0; --i) if (p.x >= tabX ((int) t.size(), i) - 20) { setPage (t[(size_t) i].first); if (page == pgSounds) scroll = jlimit (0, 8, (int) val ("sound") / 2 - 2); return; } return; }
+    if (! home && p.y < 90) { if (p.x > 1110) { setPage (pgHome); return; } const auto& t = tabSets()[(size_t) groupOf (page)]; for (int i = (int) t.size() - 1; i >= 0; --i) if (p.x >= tabX ((int) t.size(), i) - 20) { setPage (t[(size_t) i].first); if (page == pgSounds) scroll = jlimit (0, (hc::numFactorySounds + 1) / 2 - 6, (int) val ("sound") / 2 - 2); return; } return; }
     if (mix)
     {
         if (home && p.y < 90) { const auto& t = tabSets()[2]; for (int i = 4; i >= 0; --i) if (p.x >= tabX (5, i) - 20) { setPage (t[(size_t) i].first); return; } }
@@ -404,7 +404,7 @@ void HitchordEditor::screenDown (P p, const MouseEvent& e)
         if (p.y > 400) { if (p.x < 430) { setPage (pgLoop); eng.post (hc::Cmd::loopSelect, jlimit (0, 5, (int) ((p.x - 38) / 64))); } else setPage (p.x > 980 ? pgModes : pgSounds); return; }
         dragMode = 6; dragWhat = 101; return;                                // glisser l'accord : MIDI des dernieres mesures
     }
-    if (page == pgSounds) { if (pop) { learnMenu (hc::tgParam + par ("sound")->getParameterIndex(), "Sound"); return; } const int i = scroll * 2 + (int) ((p.y - 102) / 78) * 2 + (p.x > 612 ? 1 : 0); if (p.y > 102 && isPositiveAndBelow (i, 28)) setPar ("sound", (float) i / 27.0f); return; }
+    if (page == pgSounds) { if (pop) { learnMenu (hc::tgParam + par ("sound")->getParameterIndex(), "Sound"); return; } const int i = scroll * 2 + (int) ((p.y - 102) / 78) * 2 + (p.x > 612 ? 1 : 0); if (p.y > 102 && isPositiveAndBelow (i, hc::numFactorySounds)) setPar ("sound", (float) i / (float) (hc::numFactorySounds - 1)); return; }
     if (page == pgModes) { for (int i = 0; i < hc::numModes; ++i) if (modeCell (i).contains (p)) { if (pop) learnMenu (hc::tgParam + par ("mode")->getParameterIndex(), "Mode"); else { setPar ("mode", (float) i / (float) (hc::numModes - 1)); if (i == hc::mBeats) { setPar ("beaton", 1); setPage (pgBeats); } } return; } return; }
     if (page == pgLoop)
     {
@@ -449,7 +449,7 @@ void HitchordEditor::mouseWheelMove (const MouseEvent& e, const MouseWheelDetail
 {
     const auto f = toFace (e.position), p = toScreen (f); const int d = w.deltaY > 0 ? 1 : -1; if (w.deltaY == 0) return;
     if (L::wheel.expanded (20).contains (f)) { static const char* wid[4] = { "volume", "cutoff", "attack", "release" }; const char* id = wid[jlimit (0, 3, (int) proc.uiState.getProperty ("wheel", 0))]; setPar (id, par (id)->getValue() + w.deltaY * 0.08f); return; }
-    if (! L::screen.contains (f)) return; if (page == pgSounds) { scroll = jlimit (0, 8, scroll - d); repaintScreen(); return; }
+    if (! L::screen.contains (f)) return; if (page == pgSounds) { scroll = jlimit (0, (hc::numFactorySounds + 1) / 2 - 6, scroll - d); repaintScreen(); return; }
     const auto& rs = rows (page); if (rs.empty()) { if (page == pgHome && p.y > 486) proc.stepPreset (-d); return; } const int v = (int) ((p.y - 102) / 94) + scroll;
     if (p.x > 560 && isPositiveAndBelow (v, (int) rs.size())) { const auto& r = rs[(size_t) v]; stepPar (r.amt && (r.id == nullptr || p.x > 840) ? r.amt : r.id, d, false); } else { scroll = jlimit (0, jmax (0, (int) rs.size() - 5), scroll - d); repaintScreen(); }
 }

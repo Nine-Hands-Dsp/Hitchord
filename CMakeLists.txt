@@ -6,7 +6,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 endif()
 
-project(Hitchord VERSION 1.0.1)
+project(Hitchord VERSION 1.1.0)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")     # pas de redistribuable Visual C++ a installer
@@ -23,7 +23,7 @@ else()
   FetchContent_MakeAvailable(JUCE)
 endif()
 
-file(GLOB HITCHORD_ASSETS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/plugin/*.jpg" "${CMAKE_CURRENT_SOURCE_DIR}/assets/plugin/*.svg" "${CMAKE_CURRENT_SOURCE_DIR}/assets/plugin/*.ttf")
+file(GLOB HITCHORD_ASSETS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/plugin/*.jpg" "${CMAKE_CURRENT_SOURCE_DIR}/assets/plugin/*.svg" "${CMAKE_CURRENT_SOURCE_DIR}/assets/plugin/*.ttf" "${CMAKE_CURRENT_SOURCE_DIR}/assets/samples/*.ogg" "${CMAKE_CURRENT_SOURCE_DIR}/assets/samples/samples.txt")
 juce_add_binary_data(HitchordAssets SOURCES ${HITCHORD_ASSETS})
 set_target_properties(HitchordAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
@@ -59,4 +59,4 @@ if(MSVC)
 endif()
 target_include_directories(Hitchord PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(Hitchord PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_DISPLAY_SPLASH_SCREEN=0)
-target_link_libraries(Hitchord PRIVATE HitchordAssets juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
+target_link_libraries(Hitchord PRIVATE HitchordAssets juce::juce_audio_utils juce::juce_dsp PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)

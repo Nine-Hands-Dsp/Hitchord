@@ -90,6 +90,24 @@ const std::vector<FactoryPreset>& factoryPresets()
         { "Wow Machine","SYNTH","sound=21,flanger=1,delay=2,delayamt=0.3,bass=1" },
         { "Brass Section","BRASS","sound=7,reverb=1,reverbamt=0.35,human=0.25,bass=1" },
         { "Sunday Organ","KEYS","sound=4,vibrato=1,reverb=2,reverbamt=0.3,bass=1,vlead=1" },
+        { "Aurora Borealis","AMBIENT","sound=37,reverb=8,reverbamt=0.45,spread=1,vlead=1" },
+        { "Velvet Horizon","AMBIENT","sound=38,reverb=5,reverbamt=0.5,bass=1,vlead=1,spread=1" },
+        { "Shimmer Cathedral","AMBIENT","sound=45,reverb=7,reverbamt=0.5,spread=1,vlead=1" },
+        { "Frozen Lake","AMBIENT","sound=42,reverb=8,reverbamt=0.4,spread=2,vlead=1" },
+        { "Felt In The Fog","AMBIENT","sound=43,reverb=5,reverbamt=0.45,delay=1,delayamt=0.2,bass=1,human=0.3" },
+        { "Tine Clouds","AMBIENT","sound=44,reverb=7,reverbamt=0.4,chorus=2,chorusamt=0.4,bass=1,joymode=1" },
+        { "Halo","AMBIENT","sound=40,mode=3,reverb=8,reverbamt=0.45,spread=2,vlead=1" },
+        { "Night Choir","AMBIENT","sound=41,scale=1,key=9,reverb=5,reverbamt=0.5,spread=1,vlead=1" },
+        { "Deep Orbit","AMBIENT","sound=47,scale=1,key=2,reverb=8,reverbamt=0.5,bass=1,vlead=1" },
+        { "Event Horizon","AMBIENT","sound=48,scale=2,key=4,mode=3,reverb=8,reverbamt=0.5,spread=2,vlead=1" },
+        { "Solar Sail","AMBIENT","sound=49,mode=3,reverb=7,reverbamt=0.45,spread=1,vlead=1" },
+        { "Tears Of Neon","AMBIENT","sound=50,scale=1,key=2,reverb=8,reverbamt=0.4,delay=2,delayamt=0.2,bass=1,vlead=1" },
+        { "Glass Garden","AMBIENT","sound=35,reverb=7,reverbamt=0.45,spread=1,vlead=1" },
+        { "Northern Strings","AMBIENT","sound=46,reverb=5,reverbamt=0.45,spread=1,vlead=1" },
+        { "Dawn Arpeggio","AMBIENT","sound=51,mode=4,arppat=2,arprate=3,arplayer=1,delay=2,delayamt=0.35,reverb=8,reverbamt=0.4,bpm=84,human=0.2" },
+        { "Cassette Memory","AMBIENT","sound=52,tape=3,tapeamt=0.6,reverb=6,reverbamt=0.45,joymode=1,bass=1" },
+        { "Concert Hall","KEYS","sound=28,reverb=2,reverbamt=0.3,human=0.2" },
+        { "Suitcase Lounge","KEYS","sound=30,chorus=2,chorusamt=0.35,reverb=3,reverbamt=0.25,bass=1,joymode=1" },
         { "Init","INIT","sound=0" } };
     return p;
 }
@@ -106,7 +124,7 @@ HitchordProcessor::HitchordProcessor()
 }
 HitchordProcessor::~HitchordProcessor() { stopTimer(); }
 
-void HitchordProcessor::prepareToPlay (double sr, int) { engine.prepare (sr); }
+void HitchordProcessor::prepareToPlay (double sr, int) { engine.prepare (sr); for (int i : { (int) iSound, (int) iLeadSound }) { const int s = roundToInt (raw.p[i]->load()) - (i == iLeadSound ? 1 : 0); if (isPositiveAndBelow (s, hc::numFactorySounds)) for (auto& y : hc::patches()[(size_t) s].lay) if (y.bank >= 0) engine.banks->want (y.bank); } }
 bool HitchordProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 {
     if (l.getMainOutputChannelSet() != AudioChannelSet::stereo()) return false;
@@ -132,7 +150,7 @@ void HitchordProcessor::processBlock (AudioBuffer<float>& buf, MidiBuffer& midi)
     float* out[5][2] {};
     for (int i = 0; i < jmin (5, getBusCount (false)); ++i) if (getBus (false, i)->isEnabled()) { auto o = getBusBuffer (buf, false, i); if (o.getNumChannels() > 1) { out[i][0] = o.getWritePointer (0); out[i][1] = o.getWritePointer (1); } }
     if (out[0][0] == nullptr) return;
-    engine.djMorph = djMorph.load();
+    engine.djMorph = djMorph.load(); engine.offline = isNonRealtime();
     MidiBuffer mo; engine.process (out, n, side, midi, mo, readCfg (bpm), playing, ppq); midi.swapWith (mo);
 }
 
@@ -216,7 +234,7 @@ String HitchordProcessor::mappingText (int t) const
 // ------------------------------------------------------------------------------------------------ etat du projet
 ValueTree HitchordProcessor::dataTree() const
 {
-    ValueTree d ("DATA"); String s, k, c, n; for (auto& x : engine.seq) s << String (x.load()) << " "; for (int i = 0; i < 7; ++i) k << engine.keyOct[i].load() << " " << engine.keyInv[i].load() << " " << engine.keyLock[i].load() << " ";
+    ValueTree d ("DATA"); d.setProperty ("v", 2, nullptr); String s, k, c, n; for (auto& x : engine.seq) s << String (x.load()) << " "; for (int i = 0; i < 7; ++i) k << engine.keyOct[i].load() << " " << engine.keyInv[i].load() << " " << engine.keyLock[i].load() << " ";
     for (int i = 0; i < 128; ++i) { if (const int v = engine.learnCC[i].load()) c << i << ":" << (v >= hc::tgParam ? dynamic_cast<AudioProcessorParameterWithID*> (getParameters()[v - hc::tgParam])->paramID : "#" + String (v)) << " "; if (const int v = engine.learnNote[i].load()) n << i << ":" << (v >= hc::tgParam ? dynamic_cast<AudioProcessorParameterWithID*> (getParameters()[v - hc::tgParam])->paramID : "#" + String (v)) << " "; }
     d.setProperty ("seq", s.trim(), nullptr); d.setProperty ("seqlen", engine.seqLen.load(), nullptr); d.setProperty ("keys", k.trim(), nullptr); d.setProperty ("cc", c.trim(), nullptr); d.setProperty ("note", n.trim(), nullptr);
     if (const auto v = sampleView)                                          // sample enregistre : 16 bits
@@ -255,7 +273,7 @@ void HitchordProcessor::restoreData (const ValueTree& d)
         if (d.hasProperty ("t" + String (i)))
         {
             MemoryOutputStream o; if (Base64::convertFromBase64 (o, d["t" + String (i)].toString()) && o.getDataSize() >= 24)
-            { MemoryInputStream in (o.getData(), o.getDataSize(), false); t->len = jlimit (0.0f, 4096.0f, in.readFloat()); t->key = jlimit (0, 11, in.readInt()); t->sound = jlimit (0, 28, in.readInt()); t->kit = jlimit (0, hc::numKits - 1, in.readInt()); t->part = jlimit (0, 3, in.readInt()); const int c = jlimit (0, 4000, in.readInt()); for (int k = 0; k < c && ! in.isExhausted(); ++k) { hc::Ev e; e.t = in.readFloat(); e.type = (uint8_t) jlimit (0, 2, (int) in.readByte()); e.part = (uint8_t) jlimit (0, 3, (int) in.readByte()); e.note = (uint8_t) (in.readByte() & 127); e.vel = (uint8_t) (in.readByte() & 127); t->ev.push_back (e); } }
+            { MemoryInputStream in (o.getData(), o.getDataSize(), false); t->len = jlimit (0.0f, 4096.0f, in.readFloat()); t->key = jlimit (0, 11, in.readInt()); { const int sd = in.readInt(); t->sound = sd >= hc::sampleSound || (sd == 28 && (int) d.getProperty ("v", 1) < 2) ? (int) hc::sampleSound : jlimit (0, hc::numFactorySounds - 1, sd); } t->kit = jlimit (0, hc::numKits - 1, in.readInt()); t->part = jlimit (0, 3, in.readInt()); const int c = jlimit (0, 4000, in.readInt()); for (int k = 0; k < c && ! in.isExhausted(); ++k) { hc::Ev e; e.t = in.readFloat(); e.type = (uint8_t) jlimit (0, 2, (int) in.readByte()); e.part = (uint8_t) jlimit (0, 3, (int) in.readByte()); e.note = (uint8_t) (in.readByte() & 127); e.vel = (uint8_t) (in.readByte() & 127); t->ev.push_back (e); } }
         }
         else if (! d.hasProperty ("tracks")) { if (tracks[i].ev.empty()) continue; }
         tracks[i] = *t; delete engine.trackIn[i].exchange (t.release());
