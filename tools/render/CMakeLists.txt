@@ -1,0 +1,13 @@
+# Outil hors plugin : tests de la fenetre et de l'etat, captures PNG pour la notice
+cmake_minimum_required(VERSION 3.22)
+project(HitchordRender VERSION 1.0.0)
+set(CMAKE_CXX_STANDARD 17)
+add_subdirectory(${JUCE_DIR} JUCE)
+set(W ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+file(GLOB A "${W}/assets/plugin/*.jpg" "${W}/assets/plugin/*.svg" "${W}/assets/plugin/*.ttf")
+juce_add_binary_data(HitchordAssets SOURCES ${A})
+juce_add_console_app(HitchordRender)
+target_sources(HitchordRender PRIVATE main.cpp ${W}/PluginProcessor.cpp ${W}/PluginEditor.cpp ${W}/WindowMinSize.cpp)
+target_include_directories(HitchordRender PRIVATE ${W})
+target_compile_definitions(HitchordRender PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_ALSA=0 JUCE_JACK=0 JucePlugin_Name="Hitchord" JucePlugin_VersionString="1.0.0" JucePlugin_Build_VST3=0 JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_STANDALONE_APPLICATION=1)
+target_link_libraries(HitchordRender PRIVATE HitchordAssets juce::juce_audio_utils juce::juce_recommended_config_flags)

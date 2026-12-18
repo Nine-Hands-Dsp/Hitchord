@@ -1,0 +1,6 @@
+build/
+build-*/
+dist/
+JUCE/
+docs/*.pdf
+.DS_Store
