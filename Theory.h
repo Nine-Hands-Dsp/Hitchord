@@ -79,6 +79,7 @@ inline const char* joyLabel (int mode, int dir)
         { "", "mM7","alt","+1","m7b5","13","6/9","-1","7b9" },
         { "", "V7","bVII7","dim7","m7b5","flip","7th","bVI","bII7" },
         { "", "min","7","maj7","9","sus4","6","dim","aug" } };
+    if (dir > 8) return dir == 9 ? "5" : mode == jExtend ? "sus2" : "add9";      // deux accords de plus, au clavier seulement
     return t[mode][dir];
 }
 
@@ -87,6 +88,7 @@ inline bool isMinorish (int t) { return t == MinT || t == DimT || t == Min7 || t
 inline Chord applyJoy (Chord c, int mode, int dir, int scale)
 {
     if (dir == 0) return c;
+    if (dir > 8) { c.type = dir == 9 ? Power : mode == jExtend ? Sus2 : isMinorish (c.type) ? MinAdd9 : Add9; return c; }
     const bool mn = isMinorish (c.type), dim = c.type == DimT;
     const int dom = (scale == Blues) || (! mn && c.root % 12 == 7 && scale != Lydian);       // 5e degre majeur : 7e mineure
     auto set = [&c] (int t, int shift = 0) { c.type = t; c.root = (c.root + shift + 12) % 12; return c; };

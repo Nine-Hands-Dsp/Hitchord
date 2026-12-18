@@ -282,7 +282,7 @@ ValueTree HitchordProcessor::dataTree() const
 void HitchordProcessor::restoreData (const ValueTree& d)
 {
     if (d.hasProperty ("seq")) { auto a = StringArray::fromTokens (d["seq"].toString(), " ", ""); for (int i = 0; i < 16; ++i) engine.seq[i] = (uint32_t) a[i].getIntValue(); engine.seqLen = jlimit (1, 16, (int) d["seqlen"]); }
-    if (d.hasProperty ("keys")) { auto a = StringArray::fromTokens (d["keys"].toString(), " ", ""); for (int i = 0; i < 7; ++i) { engine.keyOct[i] = jlimit (-2, 2, a[i * 3].getIntValue()); engine.keyInv[i] = jlimit (0, 3, a[i * 3 + 1].getIntValue()); engine.keyLock[i] = jlimit (0, 8, a[i * 3 + 2].getIntValue()); } }
+    if (d.hasProperty ("keys")) { auto a = StringArray::fromTokens (d["keys"].toString(), " ", ""); for (int i = 0; i < 7; ++i) { engine.keyOct[i] = jlimit (-2, 2, a[i * 3].getIntValue()); engine.keyInv[i] = jlimit (0, 3, a[i * 3 + 1].getIntValue()); engine.keyLock[i] = jlimit (0, 10, a[i * 3 + 2].getIntValue()); } }
     auto maps = [&] (const char* id, std::atomic<int>* m)
     {
         if (! d.hasProperty (id)) return; for (int i = 0; i < 128; ++i) m[i] = 0;

@@ -16,7 +16,7 @@ struct Ladder
     float s[4] {}, zi = 0;
     void clear() { for (auto& x : s) x = 0; zi = 0; }
     // f = tan (pi fc / fs), r = resonance (4 = auto-oscillation) ; chaque etage est linearise autour de son etat
-    float run (float in, float f, float r)
+    float run (float in, float f, float r, int mode = 0)
     {
         const float ih = 0.5f * (in + zi); zi = in;
         const float t0 = tanhOver (ih - r * s[3]), t1 = tanhOver (s[0]), t2 = tanhOver (s[1]), t3 = tanhOver (s[2]), t4 = tanhOver (s[3]);
@@ -26,7 +26,7 @@ struct Ladder
         const float x = t0 * (in - r * y3), y0 = t1 * g0 * (s[0] + f * x), y1 = t2 * g1 * (s[1] + f * y0), y2 = t3 * g2 * (s[2] + f * y1), y4 = t4 * g3 * (s[3] + f * y2);
         s[0] += 2.0f * f * (x - y0); s[1] += 2.0f * f * (y0 - y1); s[2] += 2.0f * f * (y1 - y2); s[3] += 2.0f * f * (y2 - y4);
         for (auto& v : s) v = juce::jlimit (-12.0f, 12.0f, v);
-        return y3;
+        if (mode == 0) return y3; if (mode == 1) return y1; if (mode == 2) return 2.6f * (y0 - y2); return x - 2.0f * y0 + y1;
     }
 };
 
@@ -42,11 +42,13 @@ struct HalfBand                                                               //
 struct AnalogVoice
 {
     static constexpr int maxO = 16;
-    float ph[maxO] {}, dr[maxO] {}, dv[maxO] {}, tol = 0, fOld = -1, dcx[2] {}, dcy[2] {}, lp[2] {}, fbk[2] {}; Ladder lad[2]; HalfBand hb[2];
+    float ph[maxO] {}, dr[maxO] {}, dv[maxO] {}, tol = 0, fOld = -1, dcx[2] {}, dcy[2] {}, lp[2] {}, fbk[2] {}, rp = 0, chp = 1, chO = 1; juce::uint32 seed = 1; Ladder lad[2];
+    float hold (float x) const { juce::uint32 s = (juce::uint32) (int) x * 2654435761u + seed; s ^= s >> 15; s *= 0x85ebca6bu; s ^= s >> 13; return (float) s * 4.656613e-10f - 1.0f; }      // palier aleatoire, propre a chaque note
+    HalfBand hb[2];
     void start (bool soft, Rng& rng)
     {
         for (auto& x : ph) x = 0.5f + 0.5f * rng();                           // oscillateurs libres : jamais la meme attaque
-        for (auto& x : dr) x = rng() * 1.6f; tol = rng(); fOld = -1; if (soft) return;
+        for (auto& x : dr) x = rng() * 1.6f; tol = rng(); fOld = -1; seed = (juce::uint32) ((rng() + 1.5f) * 1.0e6f); chO = chp = 1.0f; if (soft) return;
         for (int c = 0; c < 2; ++c) { lad[c].clear(); hb[c].clear(); dcx[c] = dcy[c] = lp[c] = fbk[c] = 0; }
     }
     static float wave (Wave w, float& ph, float dt, float pw)
@@ -92,6 +94,8 @@ struct AnalogVoice
             float e = p0 + dt * (float) m; ph[k] = e - (float) (int) e;
         }
         else for (int i = 0; i < 2 * n; ++i) { const float u = wave (o[k].w, ph[k], o[k].dt, o[k].pw); mix[0][i] += u * o[k].l; mix[1][i] += u * o[k].r; }
+        if (q.hiss > 0) for (int i = 0; i < 2 * n; ++i) { mix[0][i] += rng() * q.hiss; mix[1][i] += rng() * q.hiss; }
+        if (q.ring > 0) { const float d = juce::jmin (0.45f, midiHz (pn) * q.ringR / sr2); for (int i = 0; i < 2 * n; ++i) { rp += d; if (rp >= 1.0f) rp -= 1.0f; const float m = 1.0f - q.ring + 1.6f * q.ring * fastSin (rp); mix[0][i] *= m; mix[1][i] *= m; } }
         if (chs == 1) for (int i = 0; i < 2 * n; ++i) mix[0][i] = 0.5f * (mix[0][i] + mix[1][i]);
         for (int c = 0; c < chs; ++c)
         {
@@ -101,7 +105,7 @@ struct AnalogVoice
                 float y[2];
                 for (int j = 0; j < 2; ++j)
                 {
-                    g += df; float x = lad[c].run ((mix[c][i * 2 + j] + rng() * 0.0008f) * inG + q.grow * softTanh (fbk[c] * 1.8f), g * fs, r); fbk[c] = x; x *= outG;      // grow : la sortie retourne dans l'entree, le grave gronde
+                    g += df; float x = lad[c].run ((mix[c][i * 2 + j] + rng() * 0.0008f) * inG + q.grow * softTanh (fbk[c] * 1.8f), g * fs, r, q.flt); fbk[c] = x; x *= outG;      // grow : la sortie retourne dans l'entree, le grave gronde
                     y[j] = sat ? (softTanh (x * sg + sb) - so) * 0.75f : x;
                 }
                 float x = hb[c].run (y[0], y[1]);
@@ -117,7 +121,7 @@ struct AnalogVoice
 // Accord entier : ensemble a lignes a retard, saturation en deux etages (graves a part), poids a 190 Hz, presence a 2,3 kHz.
 struct Thick
 {
-    static constexpr int N = 8192; float d[N] {}, lf[3] {}, low[2] {}, up[2] {}, s1[2] {}, dcx[2] {}, dcy[2] {}, t1[2] {}, t2[2] {}, bz[2][2][2] {}; int w = 0; HalfBand hb[2];
+    static constexpr int N = 8192; float d[N] {}, lf[3] {}, low[2] {}, up[2] {}, s1[2] {}, dcx[2] {}, dcy[2] {}, t1[2] {}, t2[2] {}, bz[2][2][2] {}, ap[2][6] {}, apf[2] {}, pl = 0, vl = 0, vz[3][2][2] {}, ch[2] {}, cp = 0; int w = 0; HalfBand hb[2];
     void clear() { *this = Thick(); }
     float tap (float ms) const { const float p = (float) w - ms + (float) N; const int i = (int) p; const float f = p - (float) i; return d[i & (N - 1)] * (1 - f) + d[(i + 1) & (N - 1)] * f; }
     void process (float* L, float* R, int n, const Patch& q, float sr)
@@ -125,6 +129,10 @@ struct Thick
         const float pre = (q.eng == MS ? 5.0f : 0.55f) / juce::jmax (1e-4f, q.gain), post = 1.0f / pre, k = q.bus, b0 = 0.16f, o = softTanh (b0), norm = 1.0f / std::pow (juce::jmax (0.3f, k), 0.75f), lpl = 1.0f - std::exp (-6.2831853f * 150.0f / sr), lps = 1.0f - std::exp (-6.2831853f * 11000.0f / (2.0f * sr)), lpt = 1.0f - std::exp (-6.2831853f * juce::jmin (q.tone, sr * 0.4f) / sr);
         struct B { float b0, b1, b2, a1, a2; }; auto bell = [sr] (float f, float db, float qf) { const float A = std::pow (10.0f, db / 40.0f), wo = 6.2831853f * f / sr, al = std::sin (wo) / (2 * qf), c = -2 * std::cos (wo), a0 = 1 / (1 + al / A); return B { (1 + al * A) * a0, c * a0, (1 - al * A) * a0, c * a0, (1 - al / A) * a0 }; };
         const B bq[2] = { bell (190, q.weight, 0.65f), bell (2300, q.pres, 0.7f) }; const float ms = sr * 0.001f;
+        static const float vf[4][3] = { { 730, 1090, 2440 }, { 450, 800, 2830 }, { 290, 2250, 3010 }, { 300, 640, 2240 } }, vm[4][3] = { { 1, 0.8f, 0.45f }, { 1, 0.7f, 0.2f }, { 0.9f, 0.8f, 0.6f }, { 1, 0.4f, 0.12f } };
+        float vg[3] {}, va[3] {}, pa[2] {};
+        if (q.vow > 0) { vl += q.vowHz * (float) n / sr; if (vl > 1) vl -= 1; const float m = 0.5f - 0.5f * fastSin (vl + 0.25f); for (int b = 0; b < 3; ++b) { const float f = vf[q.vowA][b] * std::pow (vf[q.vowB][b] / vf[q.vowA][b], m); vg[b] = std::tan (3.14159265f * f / sr); va[b] = vm[q.vowA][b] + (vm[q.vowB][b] - vm[q.vowA][b]) * m; } }
+        if (q.phas > 0) { pl += q.phasHz * (float) n / sr; if (pl > 1) pl -= 1; for (int c = 0; c < 2; ++c) { const float f = 620.0f * std::exp2 (1.7f * fastSin (pl + (float) c * 0.18f)), g = std::tan (3.14159265f * f / sr); pa[c] = (1.0f - g) / (1.0f + g); } }
         for (int i = 0; i < n; ++i)
         {
             float v[2] = { L[i] * pre, R[i] * pre };
@@ -143,6 +151,9 @@ struct Thick
                     x = (hb[c].run (y[0], y[1]) * 0.9f + softTanh (low[c] * (1.0f + 0.5f * k)) * 0.95f) * norm;
                 }
                 for (int b = 0; b < 2; ++b) { if (b == 0 ? q.weight <= 0 : q.pres <= 0) continue; auto& z = bz[b][c]; const float y = bq[b].b0 * x + z[0]; z[0] = bq[b].b1 * x - bq[b].a1 * y + z[1]; z[1] = bq[b].b2 * x - bq[b].a2 * y; x = y; }
+                if (q.vow > 0) { float s = 0; for (int b = 0; b < 3; ++b) { auto& z = vz[b][c]; const float g = vg[b], k2 = 0.13f, a1 = 1.0f / (1.0f + g * (g + k2)), v3 = x - z[1], v1 = a1 * z[0] + g * a1 * v3, v2 = z[1] + g * v1; z[0] = 2 * v1 - z[0]; z[1] = 2 * v2 - z[1]; s += v1 * k2 * va[b]; } x = x * (1.0f - q.vow) * 0.8f + s * q.vow * 3.2f; }
+                if (q.phas > 0) { float y = x + apf[c] * 0.55f * q.phas; for (auto& z : ap[c]) { const float o2 = -pa[c] * y + z; z = y + pa[c] * o2; y = o2; } apf[c] = softTanh (y); x = (x + y * q.phas) / (1.0f + 0.4f * q.phas); }
+                if (q.crush > 0) { if (c == 0) { cp += 1.0f / (1.0f + q.crush * sr / 12000.0f); } if (cp >= 1.0f) ch[c] = std::round (x * 24.0f) / 24.0f; if (c == 1 && cp >= 1.0f) cp -= 1.0f; x = x * (1 - juce::jmin (1.0f, q.crush)) + ch[c] * juce::jmin (1.0f, q.crush); }
                 if (q.tone < 13000) { t1[c] += lpt * (x - t1[c]); t2[c] += lpt * (t1[c] - t2[c]); x = t2[c]; }
                 dcy[c] = x - dcx[c] + 0.9985f * dcy[c]; dcx[c] = x; (c ? R : L)[i] = dcy[c] * post;
             }
