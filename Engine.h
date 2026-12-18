@@ -90,14 +90,17 @@ public:
         const float b0 = envDef (c.env).a;
         for (Synth* s : { &chord, &leadS })
         {
+            s->ctl.banks = &banks.get();
             const auto e = envDef (c.env);
             s->ctl.atk = c.attack > 0 ? 0.0005f * std::pow (10000.0f, c.attack) : b0; s->ctl.dec = e.d; s->ctl.sus = e.s;
             s->ctl.rel = c.release > 0 ? 0.01f * std::pow (500.0f, c.release) : e.r; s->ctl.stereo = c.stereo; s->ctl.bpm = c.bpm; s->ctl.smp = smp;
             static const float gl[4] = { 0, 0.06f, 0.16f, 0.4f }; s->ctl.glide = gl[c.glide]; static const float vd[4] = { 0, 0.12f, 0.3f, 0.7f }; s->ctl.vibDepth = vd[c.lfo];
         }
+        for (auto& t : trk) t.syn.ctl.banks = &banks.get();
         chord.setPatch (c.mode == mSample && smp != nullptr ? sampleSound : c.sound); leadS.setPatch (c.mode == mSample && smp != nullptr ? sampleSound : c.leadSound == 0 ? c.sound : c.leadSound - 1);
         for (auto& t : trk) { t.syn.ctl = chord.ctl; t.syn.ctl.glide = 0; t.syn.setPatch (t.d.sound); }
 
+        if (offline) loadBanks();
         const double inc = c.bpm / 60.0 / sampleRate;
         const bool host = c.sync && hostPlaying;
         if (host && ! hostWas) { run = true; beat = ppq; resync(); }
@@ -148,6 +151,9 @@ public:
         publish();
     }
     bool djMorph = false;                                                   // pedale de passage d'un accord a l'autre (MIDI Learn sur Morph)
+    // rendu hors temps reel et ouverture de projet : les banques des sons utilises sont chargees avant de jouer
+    void loadBanks() { for (auto* p : { chord.patch, leadS.patch, trk[0].syn.patch, trk[1].syn.patch, trk[2].syn.patch, trk[3].syn.patch, trk[4].syn.patch, trk[5].syn.patch }) if (p->eng == MS) for (auto& y : p->lay) if (y.bank >= 0) banks->loadNow (y.bank); }
+    bool offline = false; juce::SharedResourcePointer<BankStore> banks;
     bool sampleLoaded() const { return smp != nullptr; }
 
 private:
@@ -315,7 +321,7 @@ private:
             case Cmd::joyClick: stickClick(); break;
             case Cmd::loopClick: sel = juce::jlimit (0, 5, m.a); loopClick(); break;
             case Cmd::loopSelect: if (trk[sel].st != tRec) sel = juce::jlimit (0, 5, m.a); break;
-            case Cmd::loopSound: { auto& t = trk[juce::jlimit (0, 5, m.a)]; t.syn.allOff(); if (t.d.part == pDrum) t.d.kit = juce::jlimit (0, numKits - 1, (int) m.b); else t.d.sound = juce::jlimit (0, (int) sampleSound, (int) m.b); t.dirty = true; break; }
+            case Cmd::loopSound: { auto& t = trk[juce::jlimit (0, 5, m.a)]; t.syn.allOff(); if (t.d.part == pDrum) t.d.kit = juce::jlimit (0, numKits - 1, (int) m.b); else t.d.sound = m.b >= sampleSound ? (int) sampleSound : juce::jlimit (0, numFactorySounds - 1, (int) m.b); t.dirty = true; break; }
             case Cmd::loopClear: clearTrack (juce::jlimit (0, 5, m.a)); break;
             case Cmd::loopClearAll: for (int t = 0; t < 6; ++t) clearTrack (t); sel = 0; break;
             case Cmd::capture: captureLast(); break;

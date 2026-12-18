@@ -1,0 +1,9 @@
+Echantillons integres a Hitchord : tous libres de droits, usage commercial et redistribution autorises.
+
+Creative Commons CC0 1.0 (domaine public volontaire)
+- Versilian Community Sample Library (github.com/sgossner/VCSL) : piano a queue, piano droit, piano FM,
+  carillon a main, verres frottes, vibraphone a l'archet, orgue
+- VSCO 2 Community Edition (github.com/sgossner/VSCO-2-CE) : violoncelles, altos, violons
+- Jeff Learman, version GM (github.com/sfzinstruments/Discord-SFZ-GM-Bank) : piano electrique a lamelles
+
+Modifies pour Hitchord : attaque calee, hauteur mesuree, niveau egalise, boucles fondues, OGG Vorbis (tools/make_samples.py).

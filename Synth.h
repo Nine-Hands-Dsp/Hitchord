@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_core/juce_core.h>
+#include "Bank.h"
 #include <cmath>
 #include <vector>
 #include <array>
@@ -7,7 +8,7 @@
 
 //==============================================================================
 // Hitchord : moteur sonore hybride (analogique, FM, additif, corde pincee, formants, bruit, sample).
-// 28 sons entierement synthetises, aucun echantillon.
+// 28 sons synthetises, puis instruments echantillonnes et nappes (Bank.h).
 //==============================================================================
 namespace hc
 {
@@ -21,8 +22,10 @@ inline float fastSin (float x)                                             // x 
 }
 struct Rng { uint32_t s = 0x1234567; float operator()() { s ^= s << 13; s ^= s >> 17; s ^= s << 5; return (float) (int32_t) s * 4.6566129e-10f; } };
 
-enum Eng : uint8_t { VA, FM, ADD, PLUCK, VOX, NOISE, SMP };
+enum Eng : uint8_t { VA, FM, ADD, PLUCK, VOX, NOISE, SMP, MS };
 enum Wave : uint8_t { wSaw, wSqr, wTri, wSin, wOff };
+
+struct Layer { int bank = -1; float gain = 1, st = 0, cents = 0, in = 0, hz = 0, dep = 0, ph = 0; };   // in : entree retardee (s) ; hz / dep : respiration du niveau
 
 struct Patch
 {
@@ -34,6 +37,7 @@ struct Patch
     float r1 = 1, i1 = 1, d1 = 1, r2 = 1, i2 = 0, d2 = 1, c2 = 1, mix2 = 0, fb = 0;
     // enveloppe (s), vibrato propre, tremolo propre, gain
     float a = 0.005f, d = 0.3f, s = 0.8f, r = 0.25f, vib = 0, vibHz = 5.2f, trem = 0, tremHz = 5, gain = 1;
+    Layer lay[3]; float velCut = 0, mvHz = 0, mvOct = 0, frise = 0; bool autoPan = false;   // banques : brillance selon la velocite (oct.), mouvement lent du filtre, montee du filtre (s)
     int var = 0;                                                            // variante propre au moteur
 };
 
@@ -71,16 +75,48 @@ inline const std::vector<Patch>& patches()
         { auto& q = add ("Square","SYNTH",VA);       q.w1 = wSqr; q.cut = 4200; q.a = 0.005f; q.d = 0.3f; q.s = 0.85f; q.r = 0.2f; q.gain = 0.38f; }
         { auto& q = add ("Saw Square","SYNTH",VA);   q.w2 = wSqr; q.st2 = -12; q.l2 = 0.7f; q.det = 7; q.cut = 3000; q.fenv = 0.7f; q.a = 0.006f; q.d = 0.5f; q.s = 0.8f; q.r = 0.3f; q.gain = 0.44f; }
         { auto& q = add ("Ocean","PAD",NOISE);       q.a = 0.7f; q.d = 1; q.s = 1; q.r = 1.6f; q.gain = 2.12f; }
+
+        // ---- instruments echantillonnes (CC0) et nappes (Bank.h) : trois couches au plus, filtre et melange qui evoluent lentement
+        struct Ly { int b; float g, st; float cents = 0, in = 0, hz = 0, dep = 0, ph = 0; };
+        auto ms = [&] (const char* n, const char* c, std::initializer_list<Ly> l, float a, float d, float s, float r, float gain) -> Patch&
+        { auto& q = add (n, c, MS); int i = 0; for (auto& y : l) q.lay[i++] = { y.b, y.g, y.st, y.cents, y.in, y.hz, y.dep, y.ph }; q.a = a; q.d = d; q.s = s; q.r = r; q.gain = gain; return q; };
+        ms ("Concert Grand","KEYS",{ { bGrand, 1, 0 } }, 0.001f, 1, 1, 0.28f, 1.378f).velCut = 1.2f;
+        { auto& q = ms ("Felt Piano","KEYS",{ { bFelt, 1, 0 } }, 0.004f, 1, 1, 0.45f, 1.534f); q.cut = 2300; q.track = 0.5f; q.velCut = 1.4f; }
+        { auto& q = ms ("Suitcase EP","KEYS",{ { bRhodes, 1, 0 } }, 0.001f, 1, 1, 0.25f, 1.077f); q.cut = 7000; q.velCut = 1.5f; q.trem = 0.22f; q.tremHz = 4.2f; q.autoPan = true; }
+        ms ("FM Crystal EP","KEYS",{ { bTx, 1, 0 } }, 0.001f, 1, 1, 0.3f, 1.161f).velCut = 1.0f;
+        ms ("Hand Chimes","MALLET",{ { bChime, 1, 0 } }, 0.001f, 1, 1, 1.4f, 1.339f).velCut = 1.0f;
+        { auto& q = ms ("String Section","PAD",{ { bStr, 1, 0 }, { bEns, 0.35f, 0, 4, 0.3f } }, 0.16f, 1, 1, 0.7f, 0.805f); q.cut = 7500; q.velCut = 1.2f; }
+        ms ("Chapel Organ","KEYS",{ { bOrgan, 1, 0 } }, 0.03f, 1, 1, 0.5f, 0.837f);
+        { auto& q = ms ("Glass Harp","AMBIENT",{ { bGlass, 1, 12 }, { bFzGlass, 0.45f, 0, 0, 1.5f } }, 0.35f, 1, 1, 2.2f, 1.066f); q.cut = 9000; }
+        { auto& q = ms ("Bowed Vibes","AMBIENT",{ { bBow, 1, 0 }, { bFzBow, 0.5f, 12, 0, 1.2f, 0.11f, 0.6f } }, 0.25f, 1, 1, 2.0f, 0.562f); q.cut = 8000; }
+        // ambient
+        { auto& q = ms ("Aurora","AMBIENT",{ { bSilk, 1, 0 }, { bAir, 0.5f, 12, 0, 1.5f, 0.07f, 0.7f }, { bCrystal, 0.22f, 12, 0, 2.5f, 0.11f, 0.9f, 0.4f } }, 0.9f, 2, 1, 3.0f, 0.651f); q.cut = 2400; q.mvHz = 0.06f; q.mvOct = 0.9f; }
+        { auto& q = ms ("Velvet Drift","AMBIENT",{ { bWarm, 1, 0, -4 }, { bWarm, 0.7f, 0, 7, 0, 0.09f, 0.6f }, { bDeep, 0.5f, 0 } }, 0.6f, 2, 1, 2.4f, 0.562f); q.cut = 1300; q.track = 0.5f; q.mvHz = 0.08f; q.mvOct = 0.6f; }
+        { auto& q = ms ("Analog Dusk","AMBIENT",{ { bSilk, 1, 0, -5 }, { bSilk, 0.55f, -12, 5, 0, 0.13f, 0.4f }, { bHollow, 0.4f, 0, 0, 0.5f, 0.10f, 0.8f, 0.5f } }, 0.35f, 2.5f, 0.75f, 1.8f, 0.640f); q.cut = 1700; q.fenv = 0.9f; q.fdec = 1.8f; q.res = 0.25f; q.mvHz = 0.11f; q.mvOct = 0.4f; }
+        { auto& q = ms ("Halo Choir","AMBIENT",{ { bAah, 1, 0 }, { bOoh, 1, 0, 0, 0, 0.08f, 0.9f }, { bAir, 0.22f, 12, 0, 1.0f } }, 0.7f, 1, 1, 2.6f, 0.507f); q.cut = 6000; q.mvHz = 0.05f; q.mvOct = 0.5f; }
+        { auto& q = ms ("Night Voices","AMBIENT",{ { bOoh, 1, 0 }, { bOoh, 0.5f, -12, 6, 0.8f }, { bFzGlass, 0.3f, 12, 0, 2, 0.06f, 0.9f } }, 1.0f, 1, 1, 3.2f, 0.475f); q.cut = 3200; }
+        { auto& q = ms ("Frozen Grand","AMBIENT",{ { bFzGrand, 1, 0 }, { bFzGrand, 0.4f, 12, 0, 1.5f, 0.09f, 0.8f } }, 0.8f, 1, 1, 3.5f, 0.644f); q.cut = 5200; q.mvHz = 0.07f; q.mvOct = 0.6f; }
+        { auto& q = ms ("Felt and Fog","AMBIENT",{ { bFelt, 1, 0 }, { bFzFelt, 0.5f, 0, 0, 2.0f, 0.1f, 0.4f }, { bAir, 0.16f, 12, 0, 3.0f } }, 0.004f, 1, 1, 2.2f, 1.154f); q.cut = 3000; q.velCut = 1.0f; }
+        { auto& q = ms ("Tine Cloud","AMBIENT",{ { bRhodes, 1, 0 }, { bFzRhodes, 0.5f, 0, 0, 1.2f, 0.12f, 0.5f }, { bSilk, 0.12f, 12, 0, 2.5f } }, 0.002f, 1, 1, 2.0f, 0.949f); q.cut = 5000; q.velCut = 1.0f; q.trem = 0.2f; q.tremHz = 3.1f; q.autoPan = true; }
+        { auto& q = ms ("Cathedral","AMBIENT",{ { bPipes, 1, 0 }, { bOrgan, 0.5f, 12, 0, 0.6f }, { bAah, 0.35f, 0, 0, 1.5f, 0.07f, 0.6f } }, 0.3f, 1, 1, 2.8f, 0.548f); q.cut = 5200; q.mvHz = 0.05f; q.mvOct = 0.4f; }
+        { auto& q = ms ("Northern Strings","AMBIENT",{ { bFzStr, 1, 0 }, { bEns, 0.6f, 0, 5, 0.6f, 0.08f, 0.5f }, { bEns, 0.28f, 12, -5, 2, 0.06f, 0.8f, 0.5f } }, 0.8f, 1, 1, 2.8f, 0.586f); q.cut = 3600; q.mvHz = 0.06f; q.mvOct = 0.7f; }
+        { auto& q = ms ("Deep Orbit","AMBIENT",{ { bDeep, 1, 0 }, { bFifth, 0.5f, 0, 0, 1.2f, 0.07f, 0.8f }, { bMetal, 0.14f, 12, 0, 3, 0.09f, 1.0f, 0.3f } }, 0.9f, 2, 1, 3.6f, 0.541f); q.cut = 900; q.track = 0.6f; q.res = 0.3f; q.mvHz = 0.045f; q.mvOct = 1.3f; }
+        { auto& q = ms ("Nebula","AMBIENT",{ { bMetal, 1, 0 }, { bFifth, 0.7f, 0, 0, 0.8f, 0.10f, 0.7f }, { bAir, 0.45f, 0, 0, 1.5f, 0.06f, 0.8f, 0.5f } }, 0.8f, 1, 1, 3.4f, 0.517f); q.cut = 2800; q.mvHz = 0.07f; q.mvOct = 1.0f; }
+        { auto& q = ms ("Solar Wind","AMBIENT",{ { bAir, 1, 0 }, { bFzStr, 0.5f, 12, 0, 1.5f, 0.07f, 0.8f }, { bCrystal, 0.2f, 24, 0, 2.5f, 0.13f, 1.0f } }, 1.4f, 1, 1, 4.0f, 0.629f); q.cut = 3400; q.res = 0.2f; q.mvHz = 0.04f; q.mvOct = 1.2f; }
+        { auto& q = ms ("Replicant Brass","AMBIENT",{ { bSilk, 1, 0, -6 }, { bSilk, 1, 0, 6 }, { bWarm, 0.5f, -12 } }, 0.22f, 2, 0.8f, 1.6f, 0.483f); q.cut = 480; q.track = 0.5f; q.fenv = 2.3f; q.fdec = 2.4f; q.frise = 0.45f; q.res = 0.2f; q.velCut = 0.8f; q.vib = 0.06f; q.vibHz = 5.0f; }
+        { auto& q = ms ("Crystal Dawn","AMBIENT",{ { bChime, 1, 0 }, { bCrystal, 0.6f, 0, 0, 0.8f, 0.11f, 0.5f }, { bOoh, 0.5f, 0, 0, 1.6f } }, 0.002f, 1, 1, 3.0f, 0.744f); q.cut = 9000; q.velCut = 0.8f; }
+        { auto& q = ms ("Tape Memory","AMBIENT",{ { bEns, 1, 0 }, { bHollow, 0.6f, 0, 8, 0, 0.14f, 0.6f }, { bFzFelt, 0.35f, 12, 0, 1.0f } }, 0.18f, 2, 0.85f, 1.4f, 0.618f); q.cut = 2000; q.vib = 0.16f; q.vibHz = 0.7f; q.mvHz = 0.2f; q.mvOct = 0.3f; }
         return v;
     }();
     return p;
 }
-constexpr int numFactorySounds = 28, sampleSound = 28;                      // 28 = sample enregistre
+inline const int numFactorySounds = (int) patches().size();
+constexpr int sampleSound = 999;                                            // sample enregistre (28 dans les projets de la 1.0)
 
 struct Sample { std::vector<float> data; double rate = 48000; float root = 60.0f; };
 
 // reglages communs a toutes les voix d'un synthe
-struct SynthCtl { float bend = 0, vibDepth = 0, vibHz = 5.5f, glide = 0, atk = -1, dec = -1, sus = -1, rel = -1, bpm = 120; bool stereo = true; const Sample* smp = nullptr; };
+struct SynthCtl { float bend = 0, vibDepth = 0, vibHz = 5.5f, glide = 0, atk = -1, dec = -1, sus = -1, rel = -1, bpm = 120; bool stereo = true; const Sample* smp = nullptr; BankStore* banks = nullptr; };
 
 inline float blep (float t, float dt)
 {
@@ -98,7 +134,7 @@ struct Voice
     float ph[10] {}, amp[10] {}, dk[10] {}, fb1 = 0;
     float ic1[2] {}, ic2[2] {}, bp[3][2] {}, dc = 0, dcx = 0;
     std::vector<float> dl; int dlN = 0, dlP = 0; float dlF = 0, ap = 0, apx = 0;
-    double sp = 0;
+    double sp = 0; const Zone* zn[3] {}; double zp[3] {}; float zg[3] {}, rise = 0; bool pending = false;
     Rng rng;
 
     void prepare (float s) { sr = s; dl.assign ((size_t) (s / 18.0f) + 8, 0.0f); on = false; }
@@ -115,6 +151,22 @@ struct Voice
         const float f0 = midiHz ((float) n);
         if (pa.eng == ADD) setupAdd (f0);
         if (pa.eng == PLUCK) setupPluck (f0);
+        if (pa.eng == MS)
+        {
+            rise = pa.frise > 0 ? 0.0f : 1.0f; trL = 0; pending = true; resolve (c);
+        }
+    }
+    // couches trouvees dans les banques ; si elles se chargent encore, la note attend et part des qu'elles sont pretes
+    void resolve (const SynthCtl& c)
+    {
+        if (c.banks == nullptr) { kill(); return; }
+        for (auto& y : p->lay) if (y.bank >= 0 && c.banks->get (y.bank) == nullptr) { c.banks->want (y.bank); return; }
+        pending = false;
+        for (int i = 0; i < 3; ++i)
+        {
+            const auto& y = p->lay[i]; zn[i] = y.bank >= 0 ? c.banks->get (y.bank)->find ((float) note + y.st, vel) : nullptr; zp[i] = 0; zg[i] = y.in > 0 ? 0.0f : 1.0f;
+            if (zn[i] != nullptr && y.bank >= numSampled) zp[i] = (double) ((0.5f + 0.5f * rng()) * (float) (zn[i]->n - 8));      // nappes : jamais deux fois le meme depart
+        }
     }
     void setupAdd (float f0)
     {
@@ -191,6 +243,7 @@ struct Voice
         const float gL = std::sqrt (0.5f * (1.0f - pan)) * 1.414f, gR = std::sqrt (0.5f * (1.0f + pan)) * 1.414f;
         // filtre (VA)
         const float cut = juce::jlimit (40.0f, sr * 0.45f, q.cut * std::exp2 (q.track * (pn - 60.0f) / 12.0f + q.fenv * fe * (0.55f + 0.45f * vel)));
+        if (q.eng == MS) { renderBanks (L, R, n, c, pn, ka, kd, S, kr, kf, gL, gR); return; }
         const float g = std::tan (3.14159f * cut / sr), k = 2.0f - 1.9f * q.res, a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
         const float det = std::exp2 (q.det / 1200.0f), dtB = dt * std::exp2 (q.st2 / 12.0f);
         // formants
@@ -321,6 +374,47 @@ struct Voice
         }
         t += (float) n / sr; ++age;
     }
+
+    void renderBanks (float* L, float* R, int n, const SynthCtl& c, float pn, float ka, float kd, float S, float kr, float kf, float gL, float gR)
+    {
+        if (pending) { resolve (c); if (pending) { if (! held) kill(); return; } if (! on) return; }
+        const auto& q = *p; float bl[32] {}, br[32] {}; const float dtS = (float) n / sr, t1 = t + dtS;
+        if (rise < 1.0f) rise = juce::jmin (1.0f, rise + dtS / q.frise);
+        bool alive = false;
+        for (int i = 0; i < 3; ++i)
+        {
+            const Zone* z = zn[i]; if (z == nullptr) continue; const auto& y = q.lay[i];
+            const double inc = std::exp2 ((pn + y.st + y.cents * 0.01f - z->root) / 12.0f) * z->rate / sr;
+            float tg = y.in > 0 ? juce::jmin (1.0f, t1 / y.in) : 1.0f; tg *= tg * (3.0f - 2.0f * tg); if (y.hz > 0) tg *= 1.0f - y.dep * (0.5f + 0.5f * fastSin (t1 * y.hz + y.ph + (float) note * 0.137f));
+            float g0 = zg[i] * y.gain * z->gain; const float g1 = tg * y.gain * z->gain, dg = (g1 - g0) / (float) n; zg[i] = tg;
+            const auto* d = z->d.data(); double ps = zp[i]; const double len = z->b > 0 ? (double) (z->b - z->a) : 0;
+            for (int j = 0; j < n; ++j)
+            {
+                if (z->b > 0) { while (ps >= z->b) ps -= len; } else if (ps >= z->n - 3) { zn[i] = nullptr; break; }
+                const int ip = (int) ps; const float f = (float) (ps - ip); const auto* s0 = d + (size_t) (ip > 0 ? ip - 1 : z->b > 0 && z->a == 0 ? z->b - 1 : 0) * 2; const auto* s = d + (size_t) ip * 2; g0 += dg;
+                for (int ch = 0; ch < 2; ++ch)      // interpolation cubique (Hermite)
+                { const float xm = s0[ch], x0 = s[ch], x1 = s[2 + ch], x2 = s[4 + ch], c1 = 0.5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2.0f * x1 - 0.5f * x2, c3 = 0.5f * (x2 - xm) + 1.5f * (x0 - x1); (ch ? br : bl)[j] += (((c3 * f + c2) * f + c1) * f + x0) * g0; }
+                ps += inc;
+            }
+            zp[i] = ps; alive |= zn[i] != nullptr;
+        }
+        const float oct = q.track * (pn - 60.0f) / 12.0f + q.fenv * fe * (0.55f + 0.45f * vel) * rise - q.fenv * (1.0f - rise) * 0.3f + q.velCut * (vel - 0.75f) * 2.0f + (q.mvHz > 0 ? q.mvOct * fastSin (t * q.mvHz + (float) note * 0.21f) : 0.0f);
+        const float cut = juce::jlimit (60.0f, sr * 0.45f, q.cut * std::exp2 (oct)); const bool filt = cut < 15000.0f; const float g = std::tan (3.14159f * cut / sr), k = 2.0f - 1.9f * q.res, a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+        const float out = q.gain * (0.35f + 0.65f * vel) * (bass ? 1.25f : 1.0f);
+        for (int i = 0; i < n; ++i)
+        {
+            if (stage == 0) { env += ka; if (env >= 1.0f) { env = 1.0f; stage = 1; } }
+            else if (stage == 1) env += (S - env) * kd;
+            else { env -= env * kr; if (env < 0.0004f) { kill(); return; } }
+            if (q.frise <= 0 || rise >= 1.0f) fe -= fe * kf;
+            float l = bl[i], r = br[i]; if (! c.stereo || bass) l = r = 0.5f * (l + r);
+            if (filt) for (int ch = 0; ch < 2; ++ch)
+            { float& x = ch ? r : l; const float v3 = x - ic2[ch], v1 = a1 * ic1[ch] + a2 * v3, v2 = ic2[ch] + a2 * ic1[ch] + a3 * v3; ic1[ch] = 2.0f * v1 - ic1[ch]; ic2[ch] = 2.0f * v2 - ic2[ch]; x = v2; }
+            float tl = 1, tr = 1; if (q.trem > 0) { trL += q.tremHz / sr; if (trL > 1) trL -= 1; const float w = fastSin (trL); tl = 1.0f - q.trem * (0.5f + 0.5f * w); tr = q.autoPan && c.stereo && ! bass ? 1.0f - q.trem * (0.5f - 0.5f * w) : tl; }
+            const float a = stage == 0 && q.a > 0.05f ? env * env * (3.0f - 2.0f * env) : env, e = a * out; L[i] += l * e * gL * tl; R[i] += r * e * gR * tr;
+        }
+        t = t1; ++age; if (! alive) kill();
+    }
 };
 
 class Synth
@@ -332,7 +426,8 @@ public:
     void setPatch (int s)
     {
         static const Patch smp = [] { Patch q { "Sample","USER",SMP }; q.a = 0.002f; q.d = 1; q.s = 1; q.r = 0.12f; q.gain = 1; return q; }();
-        patch = s >= numFactorySounds ? &smp : &patches()[(size_t) juce::jlimit (0, numFactorySounds - 1, s)];
+        patch = s >= sampleSound ? &smp : &patches()[(size_t) juce::jlimit (0, numFactorySounds - 1, s)];
+        if (patch->eng == MS && ctl.banks != nullptr) for (auto& y : patch->lay) if (y.bank >= 0) ctl.banks->want (y.bank);
     }
     void noteOn (int note, float vel, int group = 0, bool bass = false)
     {

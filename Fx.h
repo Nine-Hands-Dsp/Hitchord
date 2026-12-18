@@ -6,7 +6,7 @@
 //==============================================================================
 namespace hc
 {
-inline const char* const reverbNames[] = { "Off","Room","Hall","Plate","Spring","Ambient","Vintage" };
+inline const char* const reverbNames[] = { "Off","Room","Hall","Plate","Spring","Ambient","Vintage","Shimmer","Cosmos" };
 inline const char* const rateNames[]   = { "Off","1/4","1/8","1/16","1/16T","1/32" };
 inline const char* const chorusNames[] = { "Off","Light","Warm","Wide","Lush" };
 inline const char* const flangerNames[]= { "Off","Slow","Jet","Deep","Metal" };
@@ -35,16 +35,16 @@ class Fx
 public:
     void prepare (float s)
     {
-        sr = s; for (auto& l : dl) l.prepare ((int) (sr * 2.2f)); for (auto& l : mod) l.prepare ((int) (sr * 0.06f)); for (auto& l : wow) l.prepare ((int) (sr * 0.05f));
+        sr = s; sh.prepare ((int) (sr * 0.1f)); for (auto& l : dl) l.prepare ((int) (sr * 2.2f)); for (auto& l : mod) l.prepare ((int) (sr * 0.06f)); for (auto& l : wow) l.prepare ((int) (sr * 0.05f));
         for (int i = 0; i < 8; ++i) fdn[i].prepare ((int) (sr * 0.16f)); for (auto& l : pre) l.prepare ((int) (sr * 0.12f)); for (auto& a : apl) for (auto& l : a) l.prepare ((int) (sr * 0.03f));
         reset();
     }
     void reset()
     {
-        for (auto& l : dl) l.clear(); for (auto& l : mod) l.clear(); for (auto& l : wow) l.clear(); for (auto& l : fdn) l.clear(); for (auto& l : pre) l.clear(); for (auto& a : apl) for (auto& l : a) l.clear();
+        sh.clear(); shL = shH = 0; for (auto& l : dl) l.clear(); for (auto& l : mod) l.clear(); for (auto& l : wow) l.clear(); for (auto& l : fdn) l.clear(); for (auto& l : pre) l.clear(); for (auto& a : apl) for (auto& l : a) l.clear();
         for (auto& x : st) x = 0; for (auto& x : damp) x = 0; revMix = delMix = 0; quiet = 1 << 20; cutS = 1; resS = 0.2f; delT = 0; lastRev = 0;
     }
-    bool sleeping() const { return quiet > (int) (sr * 9.0f); }
+    bool sleeping() const { return quiet > (int) (sr * 20.0f); }
     void process (float* L, float* R, int n, const FxParams& p)
     {
         float pk = 0; for (int i = 0; i < n; ++i) pk = juce::jmax (pk, std::abs (L[i]), std::abs (R[i]));
@@ -134,8 +134,9 @@ private:
     void reverb (float* L, float* R, int n, const FxParams& p)
     {
         struct T { float size, rt, dampF, pre, mod, mix; };
-        static const T t[7] = { { 1, 1, 6000, 0, 0, 0 }, { 0.45f, 0.65f, 7000, 0.004f, 0.2f, 0.5f }, { 1.0f, 2.6f, 5200, 0.022f, 0.6f, 0.55f }, { 0.62f, 1.9f, 9500, 0.002f, 0.4f, 0.5f },
-                                { 0.36f, 1.6f, 3400, 0.0f, 0.1f, 0.6f }, { 1.35f, 6.5f, 4200, 0.035f, 1.2f, 0.7f }, { 0.75f, 1.8f, 3000, 0.012f, 1.5f, 0.6f } };
+        static const T t[9] = { { 1, 1, 6000, 0, 0, 0 }, { 0.45f, 0.65f, 7000, 0.004f, 0.2f, 0.5f }, { 1.0f, 2.6f, 5200, 0.022f, 0.6f, 0.55f }, { 0.62f, 1.9f, 9500, 0.002f, 0.4f, 0.5f },
+                                { 0.36f, 1.6f, 3400, 0.0f, 0.1f, 0.6f }, { 1.35f, 6.5f, 4200, 0.035f, 1.2f, 0.7f }, { 0.75f, 1.8f, 3000, 0.012f, 1.5f, 0.6f },
+                                { 1.45f, 7.5f, 6500, 0.04f, 1.4f, 0.62f }, { 1.9f, 16.0f, 3800, 0.06f, 2.0f, 0.8f } };
         if (p.rev > 0) lastRev = p.rev;
         const float tg = p.rev > 0 ? t[p.rev].mix * p.revA * 1.5f : 0.0f; if (tg <= 0 && revMix < 0.0004f) return;
         const T& q = t[juce::jmax (1, lastRev)];
@@ -146,6 +147,11 @@ private:
         {
             revMix += (tg - revMix) * 0.0006f; rph += 0.37f / sr; if (rph > 1) rph -= 1;
             float in[2] = { L[i], R[i] };
+            if (lastRev == 7)                                              // Shimmer : la queue remonte d'une octave (deux grains fondus) et repart dans la reverb
+            {
+                shP += 1.0f / (0.085f * sr); if (shP >= 1) shP -= 1; const float w = 0.085f * sr, p2 = shP + 0.5f >= 1 ? shP - 0.5f : shP + 0.5f, g1 = 0.5f - 0.5f * fastSin (shP + 0.25f), g2 = 1.0f - g1;
+                const float up = sh.at (2 + w * (1 - shP)) * g1 + sh.at (2 + w * (1 - p2)) * g2; shL += 0.5f * (up - shL); shH += 0.02f * (shL - shH); const float u = (shL - shH) * 0.32f; in[0] += u; in[1] += u;
+            }
             for (int c = 0; c < 2; ++c)
             {
                 pre[c].push (in[c]); float x = pre[c].at (q.pre * sr + 1);
@@ -157,10 +163,11 @@ private:
             for (int h = 1; h < 8; h <<= 1) for (int k = 0; k < 8; k += h * 2) for (int m = k; m < k + h; ++m) { const float u = o[m], v = o[m + h]; o[m] = (u + v) * 0.70710678f; o[m + h] = (u - v) * 0.70710678f; }
             for (int k = 0; k < 8; ++k) fdn[k].push (o[k] + in[k & 1] * 0.5f); (void) s;
             const float wl = o[0] + o[2] + o[4] - o[6], wr = o[1] + o[3] - o[5] + o[7];
+            if (lastRev == 7) sh.push (0.35f * (wl + wr));
             L[i] += wl * revMix * 0.75f; R[i] += wr * revMix * 0.75f;
         }
     }
     float sr = 48000, st[8] {}, dcb[2] {}, sv[2][2] {}, damp[8] {}, cutS = 1, resS = 0.2f, wph = 0, fph = 0, cph = 0, lph = 0, tph = 0, trS = 1, rph = 0, delMix = 0, delT = 0, revMix = 0, crk = 0;
-    int quiet = 1 << 20, lastRev = 0; Rng rng; Line dl[2], mod[4], wow[2], fdn[8], pre[2], apl[2][4];
+    int quiet = 1 << 20, lastRev = 0; Rng rng; float shP = 0, shL = 0, shH = 0; Line sh, dl[2], mod[4], wow[2], fdn[8], pre[2], apl[2][4];
 };
 } // namespace hc
