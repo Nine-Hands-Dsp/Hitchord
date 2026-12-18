@@ -40,7 +40,7 @@ public:
     void tint (const juce::Colour* c, juce::Image& up, juce::Image& dn, juce::Image& st, juce::Image& wheelOut) const
     {
         up = run (upW, upB, c, 0, 0, false); dn = run (dnW, dnB, c, (int) L::keysBox.getX(), (int) L::keysBox.getY(), false); st = run (stW, stB, c, 0, 0, true);
-        if (wheelOut.isNull()) { const juce::Colour k[numElements] {}; wheelOut = run (wh, wh, k, 0, 0, true); }
+        if (wheelOut.isNull()) wheelOut = wh;
     }
     float ref[7] = { ART_REF }, gainB = ART_GAIN_B;
 private:

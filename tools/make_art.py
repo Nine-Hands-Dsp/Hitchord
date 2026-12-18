@@ -115,19 +115,25 @@ octo=lambda r:[(jx+r*math.cos(t)/max(abs(math.cos(((t+math.pi/8)%(math.pi/4))-ma
 ringm=mat('ring',(.30,.30,.31),1,.28); blk=mat('cup',(.012,.012,.013),0,.45)
 loft('gate',[(circ(jx,jy,2.42,128),-.5),(circ(jx,jy,2.42,128),.04),(circ(jx,jy,2.36,128),.09),(octo(2.02),.09),(octo(1.96),.04),(octo(1.9),-.5)],ringm,cap0=False,cap1=False,smooth=False)
 rev('cup',[(2.4,-.45),(2.0,-1.0),(1.4,-1.5),(.01,-1.7)],blk,jx,jy)
-rub=mat('rub',(.02,.02,.022),0,.5,.10,50); capm=mat('capm',SK['stick'],0,.48,.06,50,coat=.1)
+rub=mat('rub',(.02,.02,.022),0,.5,.10,50); capm=mat('capm',SK['stick'],0,.54,.06,50)
 PV=-1.1
-rev('ball',[(1.45*math.cos(t),PV+1.35*math.sin(t)+.035*math.sin(t*40)) for t in [math.pi/2*i/60 for i in range(-10,60)]],rub,jx,jy)
+# soufflet en caoutchouc : pied fixe au fond de la cuvette, haut solidaire de la tige, plis repartis entre les deux
+BN,BK=112,160
+def bellow(deg,az):
+    ax=Vector((-math.sin(az),math.cos(az),0)); o=Vector((jx,jy,PV)); v=[]
+    from mathutils import Matrix
+    for k in range(BK+1):
+        t=k/BK; h=-.15+2.15*t; r=.46+1.26*(1-t)**1.25+.075*(1-.45*t)*math.cos(t*2*math.pi*7.5); e=t*t*(3-2*t); M=Matrix.Rotation(math.radians(deg)*(.35*t+.65*e),3,ax)
+        for i in range(BN): a=2*math.pi*i/BN; v.append(o+M@Vector((r*math.cos(a),r*math.sin(a),h)))
+    return v
+bel=mesh('bellow',[tuple(x) for x in bellow(0,0)],[(k*BN+i,k*BN+(i+1)%BN,(k+1)*BN+(i+1)%BN,(k+1)*BN+i) for k in range(BK) for i in range(BN)],mat('soufflet',(.016,.016,.018),0,.62,.05,50,spec=.35),True)
 rev('stem',[(.42,PV+1.1),(.40,PV+2.3)],mat('st',(.55,.55,.57),1,.25),jx,jy)
 z=PV+2.25
-rev('cap',[(.5,z-.15),(1.0,z-.1),(1.22,z),(1.30,z+.14),(1.30,z+.28),(1.24,z+.38),(1.12,z+.43),(1.0,z+.42),(.85,z+.36),(.5,z+.28),(.01,z+.25)],capm,jx,jy)
-v=[];f=[]
-for i in range(44):
-    a=2*math.pi*i/44; ca,sa=math.cos(a),math.sin(a); o=len(v)
-    for r,zz in((1.06,z+.415),(1.335,z+.2)):
-        for q in(-.04,.04): v.append((jx+r*ca-q*sa,jy+r*sa+q*ca,zz)); v.append((jx+r*ca-q*sa,jy+r*sa+q*ca,zz+.05))
-    f+=[(o+1,o+3,o+7,o+5),(o,o+1,o+5,o+4),(o+2,o+6,o+7,o+3),(o+4,o+5,o+7,o+6)]
-mesh('knurl',v,f,capm)
+# chapeau agrandi de 50 % (rayon 1.30 -> 1.95)
+CN=1152
+def crant(r,d): return [(jx+(r+d*(.5+.5*math.tanh(2.2*math.cos(96*2*math.pi*i/CN))))*math.cos(2*math.pi*i/CN),jy+(r+d*(.5+.5*math.tanh(2.2*math.cos(96*2*math.pi*i/CN))))*math.sin(2*math.pi*i/CN)) for i in range(CN)]
+# flanc finement crante (96 crans), dessus lisse et creux
+loft('cap',[(crant(r,d),zz) for r,d,zz in[(.6,0,z-.15),(1.6,0,z-.1),(1.84,.0,z-.02),(1.90,.06,z+.08),(1.905,.06,z+.30),(1.87,.045,z+.37),(1.81,.0,z+.43),(1.73,0,z+.465),(1.64,0,z+.475),(1.56,0,z+.465),(1.36,0,z+.41),(1.0,0,z+.345),(.5,0,z+.30),(.01,0,z+.29)]],capm,smooth=True)
 # --- lumiere : source diffuse en haut a gauche a 45 deg
 w=bpy.data.worlds.new('w'); S.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.75,.8,.88,1); w.node_tree.nodes['Background'].inputs[1].default_value=.22
 def area(p,t,size,e,c=(1,1,1)):
@@ -146,9 +152,10 @@ def tint(v,only=None):
 def press(on):
     for o in bpy.data.objects:
         if o.name.split('.')[0] in ['f']+['k%d'%i for i in range(7)]: o.location.z=-.24 if on else 0
-STK=[bpy.data.objects[n] for n in('ball','stem','cap','knurl')]; PVv=Vector((jx,jy,PV))
+STK=[bpy.data.objects[n] for n in('stem','cap')]; PVv=Vector((jx,jy,PV))
 def stick(deg,az):
     ax=Vector((-math.sin(az),math.cos(az),0))
+    bel.data.vertices.foreach_set('co',[c for p in bellow(deg,az) for c in p]); bel.data.update()
     for o in STK: o.matrix_world=Matrix.Translation(PVv)@Matrix.Rotation(math.radians(deg),4,ax)@Matrix.Translation(-PVv)
 def wheel(a):
     c=Vector((WH[0],Y(WH[1]),-2.75+.40)); bpy.data.objects['wheel'].matrix_world=Matrix.Translation(c)@Matrix.Rotation(a,4,'X')@Matrix.Translation(-c)
@@ -158,9 +165,11 @@ def go(name,box=None):
     if box: r.border_min_x,r.border_max_x=box[0]/W,box[2]/W; r.border_min_y,r.border_max_y=1-box[3]/H,1-box[1]/H
     r.filepath=OUT+'/'+name+'.png'; bpy.ops.render.render(write_still=True); print('OK',name,flush=True)
 KB=(12.,1.,27.2,17.); JB=(JOY[0]-2.5,JOY[1]-2.5,JOY[0]+2.5,JOY[1]+2.5); WB=(WH[0]-.7,WH[1]-2.9,WH[0]+.7,WH[1]+2.9)
-for i in range(17):           # 0 = centre ; 1-8 = mi-course ; 9-16 = butee ; 1 et 9 = haut, puis sens horaire
-    if i: stick(10 if i<9 else 20,math.pi/2-((i-1)%8)*math.pi/4)
+for l in bpy.data.lights: l.shape='DISK'      # reflet rond sur le chapeau
+for i in range(33):           # 0 = centre ; puis 4 inclinaisons (jusqu a 11 deg) x 8 directions (haut, puis sens horaire)
+    stick(0 if i==0 else 2.8*((i-1)//8+1),math.pi/2-((i-1)%8)*math.pi/4)
     for n,v in(('W',1),('B',0)): tint(v,'capm' if v else None); go('st%02d_%s'%(i,n),JB)
+for l in bpy.data.lights: l.shape='SQUARE'
 stick(0,0)
 for i in range(8): tint(0); wheel(-2*math.pi/40*i/8); go('wh%d'%i,WB)
 wheel(0)
