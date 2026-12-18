@@ -330,7 +330,7 @@ private:
             case Cmd::seqCursor: seqCursor = juce::jlimit (0, 15, m.a); break;
             case Cmd::seqClear: for (auto& s : seq) s = 0; seqLen = 8; seqCursor = 0; break;
             case Cmd::sampleRec: if (sampleState.load() == 0) { sampleN = 0; sampleWait = true; sampleState = 1; } else if (sampleState.load() == 1) sampleState = sampleN.load() > 2000 ? 2 : 0; break;
-            case Cmd::panic: chord.panic(); leadS.panic(); for (auto& t : trk) t.syn.panic(); heldN = 0; showKeys(); cur = -1; live = {}; arpNote = leadN = -1; break;
+            case Cmd::panic: blackN = 0; joyMidi = 0; chord.panic(); leadS.panic(); for (auto& t : trk) t.syn.panic(); heldN = 0; showKeys(); cur = -1; live = {}; arpNote = leadN = -1; break;
             case Cmd::tap: break;
         }
     }
@@ -379,9 +379,9 @@ private:
             const bool chords = on ? (cfg.kbd == 1 || (cfg.kbd == 0 && n < cfg.split)) : kbRole[n] == 1, mel = on ? (cfg.kbd == 2 || (cfg.kbd == 0 && n >= cfg.split)) : kbRole[n] == 2;
             if (chords)
             {
-                static const int map[12] = { 0, -1, 1, -2, 2, 3, -3, 4, -4, 5, -5, 6 };       // blanches = accords 1 a 7, noires = joystick (haut puis sens horaire)
+                static const int map[12] = { 0, -1, 1, -2, 2, 3, -3, 4, -4, 5, -5, 6 };       // blanches = accords 1 a 7, noires = joystick
                 const int r = map[n % 12]; kbRole[n] = on ? 1 : 0;
-                if (r >= 0) { if (on) press (r, v); else lift (r); } else { joyMidi = on ? -r : 0; joyChanged(); }
+                if (r >= 0) { if (on) press (r, v); else lift (r); } else blackKey (n, on);
             }
             else
             {
@@ -391,6 +391,25 @@ private:
         }
         else if (m.isAllNotesOff() || m.isAllSoundOff()) command ({ Cmd::panic, 0, 0 });
     }
+    // Touches noires = joystick, sens horaire. Cinq par octave pour huit directions : l'octave sous do 4 donne haut -> bas (min, 7, maj7, 9, sus4),
+    // l'octave voisine continue le tour (6, dim, aug, min, 7), et ainsi de suite une octave sur deux.
+    // Deux noires voisines ensemble, sans changer d'octave : do# + re# = aug, fa# + sol# = dim, sol# + la# = 6.
+    void blackKey (int n, bool on)
+    {
+        int k = 0; while (k < blackN && black[k] != n) ++k;
+        if (k < blackN) { for (; k < blackN - 1; ++k) black[k] = black[k + 1]; --blackN; }
+        if (on) { if (blackN == 8) { for (int i = 0; i < 7; ++i) black[i] = black[i + 1]; --blackN; } black[blackN++] = n; }
+        int d = 0;
+        if (blackN > 0) d = blackDir (black[blackN - 1]);
+        if (blackN > 1 && (black[blackN - 1] / 12) == (black[blackN - 2] / 12) && (black[blackN - 1] / 12) % 2 == 0)
+        {
+            const int a = blackDir (black[blackN - 2]), lo = juce::jmin (a, d), hi = juce::jmax (a, d);
+            if (lo == 1 && hi == 2) d = 8; else if (lo == 3 && hi == 4) d = 7; else if (lo == 4 && hi == 5) d = 6;
+        }
+        if (d != joyMidi) { joyMidi = d; joyChanged(); }
+    }
+    static int blackDir (int n) { static const int o[12] = { 0, 0, 0, 1, 0, 0, 2, 0, 3, 0, 4, 0 }; return (o[n % 12] + ((n / 12) % 2 ? 5 : 0)) % 8 + 1; }
+    int black[8] {}, blackN = 0;
     void noteParam (int tg) { noteParamTg = tg; }
 public:
     std::atomic<int> noteParamTg { 0 };

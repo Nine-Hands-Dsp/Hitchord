@@ -1,5 +1,11 @@
 # Changelog Hitchord
 
+## 1.3.1 - 18 decembre 2026
+Demande : « les notes noires permettent de changer l'accord min sus4 etc mais que d'un cote ».
+- Clavier MIDI : les touches noires donnent maintenant les 8 directions du joystick. Octave sous do 4 : min, 7, maj7, 9, sus4 (comme avant) ; octave voisine : 6, dim, aug, min, 7 ; puis une octave sur deux.
+- Deux noires voisines dans l'octave sous do 4 : do# + re# = aug, fa# + sol# = dim, sol# + la# = 6.
+- Corrige : relacher une touche noire alors qu'une autre est tenue ne remet plus l'accord de base.
+
 ## 1.3.0 - 18 decembre 2026
 Demande : « les sons synthe ne sont pas assez types et epais, pour les sons satures ajoute en d'autres, pareil pour le toy piano ».
 - Moteur analogique epaissi : jusqu'a 12 oscillateurs par note (paires multiples desaccordees), synchronisation d'oscillateur, reinjection dans le filtre (grondement), ensemble a lignes a retard, saturation d'accord en deux etages avec graves a part, poids vers 190 Hz et presence vers 2,3 kHz.
