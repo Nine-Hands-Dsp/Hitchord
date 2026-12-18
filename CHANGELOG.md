@@ -1,5 +1,14 @@
 # Changelog Hitchord
 
+## 1.4.0 - 18 decembre 2026
+Demande : « revois les sons analog certains sont trop proches en terme de sonorite ».
+- Les 24 sons ANALOG sont refaits pour que chacun ait son identite. Nouveaux outils du moteur : filtres 12 dB, passe-bande et passe-haut, filtre voyelle, phaser, modulation en anneau, souffle, filtre par paliers aleatoires, hachage, glissade de hauteur a l'attaque, reduction de definition.
+- Ecart mesure entre un son et son plus proche voisin : presque double en moyenne (0,73 -> 1,36), minimum 0,42 -> 0,81.
+- Memes noms, memes places dans la liste ; un projet qui utilise un son ANALOG sonnera donc autrement.
+- Menu clic droit d'une touche : « Reset this chord » remet bien l'accord a zero (son numero etait aussi celui d'une couleur).
+Demande : « j'ai deux notes noires qui font le meme min et 2 autres qui font 7 ».
+- Clavier MIDI, octave C2 : sol# et la# ne doublent plus min et 7. sol# = 5 (quinte, power chord), la# = add9 (sus2 quand le joystick est en Extend). Les dix touches noires de deux octaves donnent dix accords differents.
+
 ## 1.3.1 - 18 decembre 2026
 Demande : « les notes noires permettent de changer l'accord min sus4 etc mais que d'un cote ».
 - Clavier MIDI : les touches noires donnent maintenant les 8 directions du joystick. Octave sous do 4 : min, 7, maj7, 9, sus4 (comme avant) ; octave voisine : 6, dim, aug, min, 7 ; puis une octave sur deux.

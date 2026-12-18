@@ -286,7 +286,7 @@ private:
     void leadOn (int k, float vel)
     {
         static const int sh[9] = { 0, 12, 12, 1, 1, -12, -12, -1, -1 };
-        const int note = 60 + cfg.key + degreeRoot (cfg.scale, k) + 12 * (cfg.octave + keyOct[k]) + sh[juce::jlimit (0, 8, dirFor (k))];
+        const int note = 60 + cfg.key + degreeRoot (cfg.scale, k) + 12 * (cfg.octave + keyOct[k]) + sh[dirFor (k) > 8 ? 0 : dirFor (k)];
         leadN = juce::jlimit (12, 115, note); Chord c; c.root = note - cfg.key; c.root = ((c.root % 12) + 12) % 12; c.type = Power; Voicing v; v.n = 1; v.note[0] = leadN; showChord (c, k, v);
         disp.type = -1; emit (1, pLead, leadN, hum (vel));
     }
@@ -392,7 +392,7 @@ private:
         else if (m.isAllNotesOff() || m.isAllSoundOff()) command ({ Cmd::panic, 0, 0 });
     }
     // Touches noires = joystick, sens horaire. Cinq par octave pour huit directions : l'octave sous do 4 donne haut -> bas (min, 7, maj7, 9, sus4),
-    // l'octave voisine continue le tour (6, dim, aug, min, 7), et ainsi de suite une octave sur deux.
+    // l'octave voisine joue l'autre cote (6, dim, aug) et deux accords de plus, sans doublon (quinte, add9), et ainsi de suite une octave sur deux.
     // Deux noires voisines ensemble, sans changer d'octave : do# + re# = aug, fa# + sol# = dim, sol# + la# = 6.
     void blackKey (int n, bool on)
     {
@@ -408,7 +408,7 @@ private:
         }
         if (d != joyMidi) { joyMidi = d; joyChanged(); }
     }
-    static int blackDir (int n) { static const int o[12] = { 0, 0, 0, 1, 0, 0, 2, 0, 3, 0, 4, 0 }; return (o[n % 12] + ((n / 12) % 2 ? 5 : 0)) % 8 + 1; }
+    static int blackDir (int n) { static const int o[12] = { 0, 0, 0, 1, 0, 0, 2, 0, 3, 0, 4, 0 }; return o[n % 12] + ((n / 12) % 2 ? 6 : 1); }
     int black[8] {}, blackN = 0;
     void noteParam (int tg) { noteParamTg = tg; }
 public:

@@ -337,7 +337,7 @@ void HitchordEditor::timerCallback()
     static const char* wid[4] = { "volume", "cutoff", "attack", "release" }; const float wv = par (wid[jlimit (0, 3, (int) proc.uiState.getProperty ("wheel", 0))])->getValue(); const float crans = std::abs (wv - wheelPos) * 12.0f, blur = jmax (jlimit (0.0f, 1.0f, (crans - 0.15f) / 0.6f), wheelBlur < 0.02f ? 0.0f : wheelBlur * 0.6f);
     if (std::abs (wv - wheelPos) > 1e-4f || blur != wheelBlur) { wheelPos = wv; wheelBlur = blur; ask (px (L::wheel.expanded (30, 60))); }
     // joystick
-    const int d = uiDir != 0 || stickHeld ? uiDir : e.disp.stick.load(); const float an = (float) (d - 1) * MathConstants<float>::pi / 4.0f, tx = d ? std::sin (an) : 0.0f, ty = d ? -std::cos (an) : 0.0f;
+    const int ds = uiDir != 0 || stickHeld ? uiDir : e.disp.stick.load(), d = ds > 8 ? 0 : ds; const float an = (float) (d - 1) * MathConstants<float>::pi / 4.0f, tx = d ? std::sin (an) : 0.0f, ty = d ? -std::cos (an) : 0.0f;
     if (d != shownDir) { shownDir = d; ask (px ({ 60, 900, 960, 780 })); }
     stickX += (tx - stickX) * 0.5f; stickY += (ty - stickY) * 0.5f; if (std::abs (tx - stickX) + std::abs (ty - stickY) < 0.04f) { stickX = tx; stickY = ty; }       // glisse vers sa place, sans saut
     if (const int f = stickFrameFor (stickX, stickY); f != stickFrame) { stickFrame = f; ask (px ({ 60, 900, 960, 780 })); }
@@ -486,9 +486,9 @@ void HitchordEditor::learnMenu (int t, const String& n) { PopupMenu m; NineHands
 void HitchordEditor::keyMenu (int i)
 {
     auto& e = proc.engine; PopupMenu m, inv, oct, lk; static const char* in[3] = { "Root position", "1st inversion", "2nd inversion" }; NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoKnob, NineHandsMenu::kAccent, "Chord " + String (i + 1), chordText ((int) val ("key"), 1u | (uint32_t) i << 1 | (uint32_t) e.keyLock[i].load() << 4));
-    for (int j = 0; j < 3; ++j) inv.addItem (100 + j, in[j], true, e.keyInv[i].load() == j); for (int j = -2; j <= 2; ++j) oct.addItem (112 + j, j > 0 ? "+" + String (j) : String (j), true, e.keyOct[i].load() == j); for (int j = 0; j <= 8; ++j) lk.addItem (120 + j, j == 0 ? String ("Off") : String (hc::joyLabel ((int) val ("joymode"), j)) + "   " + chordText ((int) val ("key"), 1u | (uint32_t) i << 1 | (uint32_t) j << 4), true, e.keyLock[i].load() == j);
-    m.addSubMenu ("Inversion", inv); m.addSubMenu ("Octave", oct); NineHandsMenu::addSubMenu (m, "Lock chord colour", lk, NineHandsMenu::icoLatch); NineHandsMenu::addItem (m, 130, "Reset this chord", NineHandsMenu::icoClear); m.addSeparator(); addLearn (m, hc::tgKey1 + i);
-    show (m, [this, i] (int r) { auto& x = proc.engine; if (handleLearn (r, hc::tgKey1 + i)) return; if (r >= 100 && r < 103) x.keyInv[i] = r - 100; else if (r >= 110 && r < 115) x.keyOct[i] = r - 112; else if (r >= 120 && r < 129) x.keyLock[i] = r - 120; else if (r == 130) x.keyInv[i] = x.keyOct[i] = x.keyLock[i] = 0; });
+    for (int j = 0; j < 3; ++j) inv.addItem (100 + j, in[j], true, e.keyInv[i].load() == j); for (int j = -2; j <= 2; ++j) oct.addItem (112 + j, j > 0 ? "+" + String (j) : String (j), true, e.keyOct[i].load() == j); for (int j = 0; j <= 10; ++j) lk.addItem (120 + j, j == 0 ? String ("Off") : String (hc::joyLabel ((int) val ("joymode"), j)) + "   " + chordText ((int) val ("key"), 1u | (uint32_t) i << 1 | (uint32_t) j << 4), true, e.keyLock[i].load() == j);
+    m.addSubMenu ("Inversion", inv); m.addSubMenu ("Octave", oct); NineHandsMenu::addSubMenu (m, "Lock chord colour", lk, NineHandsMenu::icoLatch); NineHandsMenu::addItem (m, 140, "Reset this chord", NineHandsMenu::icoClear); m.addSeparator(); addLearn (m, hc::tgKey1 + i);
+    show (m, [this, i] (int r) { auto& x = proc.engine; if (handleLearn (r, hc::tgKey1 + i)) return; if (r >= 100 && r < 103) x.keyInv[i] = r - 100; else if (r >= 110 && r < 115) x.keyOct[i] = r - 112; else if (r >= 120 && r < 131) x.keyLock[i] = r - 120; else if (r == 140) x.keyInv[i] = x.keyOct[i] = x.keyLock[i] = 0; });
 }
 void HitchordEditor::stickMenu()
 {
