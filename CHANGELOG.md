@@ -1,5 +1,11 @@
 # Changelog Hitchord
 
+## 1.5.0 - 19 decembre 2026
+- Joystick : 10 positions regulieres au lieu de 8 (une tous les 36 degres) : min, 7, maj7, 9, add9, sus4, 5, 6, dim, aug. « 5 » est la quinte seule (power chord) ; en mode Extend, add9 devient sus2. Memes accords que les touches noires du clavier MIDI.
+- Joystick rendu en 3D dans ses dix directions ; il suit aussi les touches noires « 5 » et « add9 » (il restait au centre).
+- Frontiere un peu collante entre deux positions, pour ne pas hesiter entre deux accords voisins.
+- Joystick MIDI : ses huit directions franches gardent leur accord ; add9 et 5 se trouvent de part et d'autre du bas. Menus, Lead et Drums : toujours huit directions.
+
 ## 1.4.0 - 18 decembre 2026
 - Les 24 sons ANALOG sont refaits pour que chacun ait son identite. Nouveaux outils du moteur : filtres 12 dB, passe-bande et passe-haut, filtre voyelle, phaser, modulation en anneau, souffle, filtre par paliers aleatoires, hachage, glissade de hauteur a l'attaque, reduction de definition.
 - Ecart mesure entre un son et son plus proche voisin : presque double en moyenne (0,73 -> 1,36), minimum 0,42 -> 0,81.

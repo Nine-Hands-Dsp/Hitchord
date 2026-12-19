@@ -7,8 +7,8 @@ def flat(n):     # les coins transparents de la facade passent sur noir
 lin=lambda a:np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4)
 uW,uB=flat('up_W'),flat('up_B')
 for n,m in(('up_W',uW),('up_B',uB),('dn_W',get('dn_W')),('dn_B',get('dn_B'))): m.save(f'{O}/{n}.jpg',quality=93,subsampling=0)
-atl={c:Image.new('RGB',(3000,3000)) for c in 'WB'}; R0={c:np.asarray(get(f'st00_{c}').resize((500,500)),float) for c in 'WB'}
-for i in range(33):
+atl={c:Image.new('RGB',(3000,3500)) for c in 'WB'}; R0={c:np.asarray(get(f'st00_{c}').resize((500,500)),float) for c in 'WB'}
+for i in range(41):
     R={c:np.asarray(get(f'st{i:02d}_{c}').resize((500,500))).copy() for c in 'WB'}
     for c in 'WB':      # tout ce qui ne bouge pas (bague, cuvette) est repris de la premiere image : aucun fremissement
         r=R[c].astype(float); d=np.asarray(Image.fromarray(np.abs(r-R0[c]).max(2).astype('uint8')).filter(ImageFilter.GaussianBlur(3)),float); k=np.clip((d-3)/5,0,1)[...,None]
