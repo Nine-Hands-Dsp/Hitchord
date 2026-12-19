@@ -6,7 +6,7 @@
 #include <cstdio>
 
 //==============================================================================
-// Hitchord : harmonie. 7 touches = degres de la gamme, joystick = 8 transformations,
+// Hitchord : harmonie. 7 touches = degres de la gamme, joystick = 10 transformations,
 // voicings (ouvert / serre / large, voice leading, graves degages), basse.
 //==============================================================================
 namespace hc
@@ -79,9 +79,23 @@ inline const char* joyLabel (int mode, int dir)
         { "", "mM7","alt","+1","m7b5","13","6/9","-1","7b9" },
         { "", "V7","bVII7","dim7","m7b5","flip","7th","bVI","bII7" },
         { "", "min","7","maj7","9","sus4","6","dim","aug" } };
-    if (dir > 8) return dir == 9 ? "5" : mode == jExtend ? "sus2" : "add9";      // deux accords de plus, au clavier seulement
+    if (dir > 8) return dir == 9 ? "5" : mode == jExtend ? "sus2" : "add9";      // les deux positions intermediaires, de part et d'autre du bas
     return t[mode][dir];
 }
+
+// angle de chaque direction autour du joystick, en degres, sens horaire depuis le haut : dix positions regulieres, tous les 36 degres
+// (min, 7, maj7, 9, add9, sus4, 5, 6, dim, aug).
+inline float joyAngle (int dir) { static const float a[11] = { 0, 0, 36, 72, 108, 180, 252, 288, 324, 216, 144 }; return a[dir < 0 || dir > 10 ? 0 : dir]; }
+// direction la plus proche d'un point (x a droite, y vers le haut) ; prev = direction en cours, un peu collante pour ne pas hesiter a la frontiere.
+// hw = joystick MIDI : ses huit directions franches gardent leur accord, add9 et 5 se glissent de part et d'autre du bas.
+inline int joyDirAt (float x, float y, int prev, bool hw = false)
+{
+    static const float h[11] = { 0, 0, 45, 90, 130, 180, 230, 270, 315, 204, 156 };
+    const float a = std::atan2 (x, y) * 57.29578f; int best = 1; float bd = 1e9f;
+    for (int d = 1; d <= 10; ++d) { float q = std::abs (a - (hw ? h[d] : joyAngle (d))); while (q > 180) q = std::abs (q - 360); if (d == prev) q -= 5; if (q < bd) { bd = q; best = d; } }
+    return best;
+}
+inline int joy8 (int dir) { return dir > 8 ? 5 : dir; }                   // menus, Lead, Drums : huit directions, le bas absorbe ses deux voisines
 
 inline bool isMinorish (int t) { return t == MinT || t == DimT || t == Min7 || t == MinSix || t == Min9 || t == HalfDim; }
 

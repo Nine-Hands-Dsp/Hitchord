@@ -166,9 +166,11 @@ def go(name,box=None):
     r.filepath=OUT+'/'+name+'.png'; bpy.ops.render.render(write_still=True); print('OK',name,flush=True)
 KB=(12.,1.,27.2,17.); JB=(JOY[0]-2.5,JOY[1]-2.5,JOY[0]+2.5,JOY[1]+2.5); WB=(WH[0]-.7,WH[1]-2.9,WH[0]+.7,WH[1]+2.9)
 for l in bpy.data.lights: l.shape='DISK'      # reflet rond sur le chapeau
-for i in range(33):           # 0 = centre ; puis 4 inclinaisons (jusqu a 11 deg) x 8 directions (haut, puis sens horaire)
-    stick(0 if i==0 else 2.8*((i-1)//8+1),math.pi/2-((i-1)%8)*math.pi/4)
+for i in range(41):           # 0 = centre ; puis 4 inclinaisons (jusqu a 11 deg) x 10 directions tous les 36 deg (haut, puis sens horaire)
+    stick(0 if i==0 else 2.8*((i-1)//10+1),math.pi/2-((i-1)%10)*math.pi/5)
+    S.cycles.samples=SAMP if i==0 or i>30 else max(48,SAMP//3)      # les inclinaisons de passage demandent moins de precision
     for n,v in(('W',1),('B',0)): tint(v,'capm' if v else None); go('st%02d_%s'%(i,n),JB)
+S.cycles.samples=SAMP
 for l in bpy.data.lights: l.shape='SQUARE'
 stick(0,0)
 for i in range(8): tint(0); wheel(-2*math.pi/40*i/8); go('wh%d'%i,WB)

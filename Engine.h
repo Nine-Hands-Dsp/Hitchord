@@ -286,7 +286,7 @@ private:
     void leadOn (int k, float vel)
     {
         static const int sh[9] = { 0, 12, 12, 1, 1, -12, -12, -1, -1 };
-        const int note = 60 + cfg.key + degreeRoot (cfg.scale, k) + 12 * (cfg.octave + keyOct[k]) + sh[dirFor (k) > 8 ? 0 : dirFor (k)];
+        const int note = 60 + cfg.key + degreeRoot (cfg.scale, k) + 12 * (cfg.octave + keyOct[k]) + sh[joy8 (dirFor (k))];
         leadN = juce::jlimit (12, 115, note); Chord c; c.root = note - cfg.key; c.root = ((c.root % 12) + 12) % 12; c.type = Power; Voicing v; v.n = 1; v.note[0] = leadN; showChord (c, k, v);
         disp.type = -1; emit (1, pLead, leadN, hum (vel));
     }
@@ -347,7 +347,7 @@ private:
         else if (tg == tgStickX || tg == tgStickY)
         {
             (tg == tgStickX ? jx : jy) = v * 2 - 1; const float r = jx * jx + jy * jy;
-            const int d = r < 0.2f ? 0 : 1 + (((int) std::lround (std::atan2 (jx, jy) / 0.7853982f)) + 8) % 8; if (d != joyMidi) { joyMidi = d; joyChanged(); }
+            const int d = r < 0.2f ? 0 : joyDirAt (jx, jy, joyMidi, true); if (d != joyMidi) { joyMidi = d; joyChanged(); }
         }
         else if (tg == tgSustain) { const bool s = v >= 0.5f; if (sustain && ! s) { sustain = false; if (heldN == 0 && cfg.mode != mDrone) endChord(); } sustain = s; }
         else if (v >= 0.5f)
@@ -391,8 +391,8 @@ private:
         }
         else if (m.isAllNotesOff() || m.isAllSoundOff()) command ({ Cmd::panic, 0, 0 });
     }
-    // Touches noires = joystick, sens horaire. Cinq par octave pour huit directions : l'octave sous do 4 donne haut -> bas (min, 7, maj7, 9, sus4),
-    // l'octave voisine joue l'autre cote (6, dim, aug) et deux accords de plus, sans doublon (quinte, add9), et ainsi de suite une octave sur deux.
+    // Touches noires = joystick, sens horaire. Cinq par octave pour dix directions : l'octave sous do 4 donne haut -> bas (min, 7, maj7, 9, sus4),
+    // l'octave voisine joue l'autre cote (6, dim, aug, quinte, add9), sans doublon, et ainsi de suite une octave sur deux.
     // Deux noires voisines ensemble, sans changer d'octave : do# + re# = aug, fa# + sol# = dim, sol# + la# = 6.
     void blackKey (int n, bool on)
     {
@@ -562,7 +562,7 @@ private:
         }
         if (cfg.mode == mDrums && drumKey >= 0 && curJoy() > 0 && beat >= nextStep)
         {
-            static const float rt[9] = { 1, 1, 0.5f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f, 0.25f }; const double r = rt[juce::jlimit (0, 8, curJoy())];
+            static const float rt[9] = { 1, 1, 0.5f, 0.5f, 1.0f / 3.0f, 0.25f, 1.0f / 6.0f, 0.125f, 0.25f }; const double r = rt[joy8 (curJoy())];
             if (nextStep > 0 && beat - nextStep < r) { if (drumArm) emit (2, pDrum, drumKey, hum (heldVel)); } drumArm = true;
             nextStep = (std::floor (beat / r + 0.02) + 1) * r;
         }

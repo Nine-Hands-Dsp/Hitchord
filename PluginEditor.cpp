@@ -100,20 +100,20 @@ void HitchordEditor::drawKeysDown (Graphics& g)
         if (proc.engine.keyLock[i].load() > 0) g.fillEllipse (r.getRight() - 62, r.getBottom() - 66, 22, 22);
     }
 }
-// image du stick la plus proche : 0 = centre, puis 4 inclinaisons x 8 directions
+// image du stick la plus proche : 0 = centre, puis 4 inclinaisons x 10 directions
 int HitchordEditor::stickFrameFor (float x, float y)
 {
     const int a = jlimit (0, 4, roundToInt (std::sqrt (x * x + y * y) * 4.0f)); if (a == 0) return 0;
-    return 1 + (a - 1) * 8 + ((roundToInt (std::atan2 (x, -y) / (MathConstants<float>::pi / 4))) + 8) % 8;
+    return 1 + (a - 1) * 10 + (roundToInt (std::atan2 (x, -y) / (MathConstants<float>::pi / 5)) + 10) % 10;
 }
 void HitchordEditor::drawStick (Graphics& g)
 {
     const int jm = (int) val ("joymode"), d = shownDir, f = stickFrame;
     { Graphics::ScopedSaveState s (g); Path c; c.addEllipse (L::jx - L::jr, L::jy - L::jr, L::jr * 2, L::jr * 2); g.reduceClipRegion (c); g.setOpacity (1.0f); g.setImageResamplingQuality (Graphics::highResamplingQuality);
       g.drawImage (st, (int) L::stickBox.getX(), (int) L::stickBox.getY(), 500, 500, (f % 6) * 500, (f / 6) * 500, 500, 500); }
-    for (int i = 1; i <= 8; ++i)
+    for (int i = 1; i <= 10; ++i)
     {
-        const float a = (float) (i - 1) * MathConstants<float>::pi / 4.0f, c = std::sin (a), s = -std::cos (a); const bool on = i == d; const auto cl = on ? col[eLed] : col[eInk]; const float x = L::jx + 278 * c, y = L::jy + 278 * s;
+        const float a = degreesToRadians (hc::joyAngle (i)), c = std::sin (a), s = -std::cos (a); const bool on = i == d; const auto cl = on ? col[eLed] : col[eInk]; const float x = L::jx + 278 * c, y = L::jy + 278 * s;
         if (on) for (int j = 10; j > 0; --j) { g.setColour (cl.withAlpha (0.045f * (float) glow / 100.0f)); const float q = 11.0f + (float) j * 2.6f; g.fillEllipse (x - q, y - q, q * 2, q * 2); }
         const float q = on ? 11.0f : 8.0f; g.setColour (cl); g.fillEllipse (x - q, y - q, q * 2, q * 2);
         const int al = std::abs (c) < 0.1f ? 1 : c > 0 ? 0 : 2; const float ty = al == 1 ? (s < 0 ? L::jy - 304 : L::jy + 342) : L::jy + 308 * s + 17;
@@ -337,7 +337,7 @@ void HitchordEditor::timerCallback()
     static const char* wid[4] = { "volume", "cutoff", "attack", "release" }; const float wv = par (wid[jlimit (0, 3, (int) proc.uiState.getProperty ("wheel", 0))])->getValue(); const float crans = std::abs (wv - wheelPos) * 12.0f, blur = jmax (jlimit (0.0f, 1.0f, (crans - 0.15f) / 0.6f), wheelBlur < 0.02f ? 0.0f : wheelBlur * 0.6f);
     if (std::abs (wv - wheelPos) > 1e-4f || blur != wheelBlur) { wheelPos = wv; wheelBlur = blur; ask (px (L::wheel.expanded (30, 60))); }
     // joystick
-    const int ds = uiDir != 0 || stickHeld ? uiDir : e.disp.stick.load(), d = ds > 8 ? 0 : ds; const float an = (float) (d - 1) * MathConstants<float>::pi / 4.0f, tx = d ? std::sin (an) : 0.0f, ty = d ? -std::cos (an) : 0.0f;
+    const int ds = uiDir != 0 || stickHeld ? uiDir : e.disp.stick.load(), d = ds; const float an = degreesToRadians (hc::joyAngle (d)), tx = d ? std::sin (an) : 0.0f, ty = d ? -std::cos (an) : 0.0f;
     if (d != shownDir) { shownDir = d; ask (px ({ 60, 900, 960, 780 })); }
     stickX += (tx - stickX) * 0.5f; stickY += (ty - stickY) * 0.5f; if (std::abs (tx - stickX) + std::abs (ty - stickY) < 0.04f) { stickX = tx; stickY = ty; }       // glisse vers sa place, sans saut
     if (const int f = stickFrameFor (stickX, stickY); f != stickFrame) { stickFrame = f; ask (px ({ 60, 900, 960, 780 })); }
@@ -358,7 +358,7 @@ void HitchordEditor::choose (const String& id)
 {
     auto* p = par (id); if (dynamic_cast<AudioParameterBool*> (p) || p->getNumSteps() == 2) { stepPar (id, 1); return; } PopupMenu m; const int n = p->getNumSteps(), c = roundToInt (p->getValue() * (float) (n - 1)); for (int i = 0; i < n; ++i) m.addItem (i + 1, p->getText ((float) i / (float) (n - 1), 64), true, i == c); show (m, [this, id, n] (int r) { if (r > 0) setPar (id, (float) (r - 1) / (float) (n - 1)); });
 }
-int HitchordEditor::dirAt (P f) const { const float x = f.x - L::jx, y = f.y - L::jy; if (x * x + y * y < 60.0f * 60.0f) return 0; return 1 + ((roundToInt (std::atan2 (x, -y) / (MathConstants<float>::pi / 4))) + 8) % 8; }
+int HitchordEditor::dirAt (P f) const { const float x = f.x - L::jx, y = f.y - L::jy; if (x * x + y * y < 60.0f * 60.0f) return 0; if (stickHeld && page != pgHome && groupOf (page) >= 0 && proc.engine.disp.keys.load() == 0) return 1 + (roundToInt (std::atan2 (x, -y) / (MathConstants<float>::pi / 4)) + 8) % 8; /* menus : huit directions */ return hc::joyDirAt (x, -y, uiDir); }
 void HitchordEditor::stickTo (int d) { const bool nav = page != pgHome && groupOf (page) >= 0 && proc.engine.disp.keys.load() == 0 && stickHeld; if (d == uiDir) return; uiDir = d; if (nav) { navTick = 0; if (d) navigate (d); } else proc.engine.joy = d; }
 void HitchordEditor::navigate (int d)
 {
