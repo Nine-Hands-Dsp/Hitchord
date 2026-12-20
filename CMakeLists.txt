@@ -6,7 +6,7 @@ if(APPLE)
   set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "" FORCE)
 endif()
 
-project(Hitchord VERSION 1.5.0)
+project(Hitchord VERSION 1.5.1)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")     # pas de redistribuable Visual C++ a installer
@@ -28,7 +28,7 @@ juce_add_binary_data(HitchordAssets SOURCES ${HITCHORD_ASSETS})
 set_target_properties(HitchordAssets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 juce_add_plugin(Hitchord
-  COMPANY_NAME "NINE HANDS | DSP"
+  COMPANY_NAME "Nine Hands DSP"
   PLUGIN_MANUFACTURER_CODE Wiga
   PLUGIN_CODE NhHc
   BUNDLE_ID com.ninehandsdsp.hitchord

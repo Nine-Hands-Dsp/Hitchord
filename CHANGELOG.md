@@ -1,5 +1,8 @@
 # Changelog Hitchord
 
+## 1.5.1 (20 déc. 2026)
+- Nom de fabricant « Nine Hands DSP » au lieu de « NINE HANDS | DSP » : REAPER range désormais le plugin dans le dossier « Nine Hands DSP » (il coupait l'ancien nom au « | » et affichait « NINE HANDS »). Les projets existants retrouvent le plugin normalement.
+
 ## 1.5.0 - 19 decembre 2026
 - Joystick : 10 positions regulieres au lieu de 8 (une tous les 36 degres) : min, 7, maj7, 9, add9, sus4, 5, 6, dim, aug. « 5 » est la quinte seule (power chord) ; en mode Extend, add9 devient sus2. Memes accords que les touches noires du clavier MIDI.
 - Joystick rendu en 3D dans ses dix directions ; il suit aussi les touches noires « 5 » et « add9 » (il restait au centre).
