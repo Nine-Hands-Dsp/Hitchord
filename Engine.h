@@ -11,8 +11,8 @@
 //==============================================================================
 namespace hc
 {
-enum Mode { mPlay, mStrum, mLead, mDrone, mArp, mRepeat, mSeq, mDrums, mBeats, mSample, mMixer, numModes };
-inline const char* const modeNames[numModes] = { "Play","Strum","Lead","Drone","Arp","Repeat","Seq","Drums","Beats","Sample","Mixer" };
+enum Mode { mPlay, mStrum, mLead, mDrone, mArp, mRepeat, mSeq, mDrums, mBeats, mSample, mMixer, mVocoder, numModes };
+inline const char* const modeNames[numModes] = { "Play","Strum","Lead","Drone","Arp","Repeat","Seq","Drums","Beats","Sample","Mixer","Vocoder" };
 enum Part : uint8_t { pChord, pBass, pLead, pDrum, numParts };
 inline const char* const arpNames[]   = { "Up","Down","Up/Down","Down/Up","Random","Finger" };
 inline const char* const rate2Names[] = { "1/1","1/2","1/4","1/8","1/16","1/16T","1/32" };
@@ -31,6 +31,7 @@ struct Cfg      // photo des reglages au debut du bloc
     int arpPat = 0, arpRate = 3, arpLayer = 0, repRate = 3, stepRate = 2, quant = 0, kit = 0, style = 0, var = 0, lfo = 0, loopLen = 0, kbd = 0, split = 60; bool sync = true;
     float lvl[6] = { 1,1,1,1,1,1 }, part[4] = { 1,1,1,1 }; bool mute[6] {};
     FxParams fx;
+    bool voc = false; float vocForm = 0.5f, vocBreath = 0.3f, vocDry = 0;    // mode Vocoder (joue comme Play)
 };
 
 struct Ev { float t; uint8_t type, part, note, vel; };                      // type 0 = relache, 1 = note, 2 = batterie (note = son)
@@ -77,7 +78,7 @@ public:
     void prepare (double s)
     {
         sampleRate = s; sr = (float) s; chord.prepare (sr); leadS.prepare (sr); for (auto& t : trk) { t.syn.prepare (sr); t.d.ev.reserve (4096); t.dirty = t.st == tPlay; }
-        drums.prepare (sr); fxA.prepare (sr); fxB.prepare (sr); sampleBuf.assign ((size_t) (s * 4.0), 0.0f);
+        drums.prepare (sr); fxA.prepare (sr); fxB.prepare (sr); vocoder.prepare (sr); sampleBuf.assign ((size_t) (s * 4.0), 0.0f);
         for (auto& p : pub) p.ev.reserve (4096);
         volS = 0; nextStep = 0; heldN = 0; live = {}; pend.fill ({});
     }
@@ -123,6 +124,7 @@ public:
             const float mg = juce::jlimit (0.0f, 1.0f, c.morph); morphS += (mg - morphS) * 0.12f;
             const float gA = std::cos (morphS * 1.5707963f), gB = std::sin (morphS * 1.5707963f);
             chord.render (b[0], b[1], b[2], b[3], m, djMorph ? gA : 1, djMorph ? gB : 1);
+            if (c.voc) vocoder.process (b[0], b[1], side != nullptr ? side + i : nullptr, m, c.vocForm, c.vocBreath, c.vocDry); else vocoder.idle();
             leadS.render (b[4], b[5], b[2], b[3], m);
             for (int t = 0; t < 6; ++t)
             {
@@ -600,7 +602,7 @@ private:
     }
     bool cfgMute (const Trk& t) const { return cfg.mute[&t - trk]; }
 
-    Cfg cfg; float sr = 48000; Synth chord, leadS; Drums drums; Fx fxA, fxB; Rng rng; juce::MidiBuffer* midiOut = nullptr; int off = 0;
+    Cfg cfg; float sr = 48000; Synth chord, leadS; Drums drums; Fx fxA, fxB; Vocoder vocoder; Rng rng; juce::MidiBuffer* midiOut = nullptr; int off = 0;
     std::array<CmdMsg, 256> cmds {}; juce::AbstractFifo fifo { 256 };
     double beat = 0, mono = 0, nextStep = 0, nextPulse = 0, pulseEnd = 0, arpEnd = 0, qAt = 0, origin = 0, baseLen = 0; int64_t idx16 = 0; bool run = false, hostWas = false, beatWas = false, seqRun = false, counting = false, sustain = false, strumUp = false, drumArm = false, sampleWait = false;
     int held[7] {}, heldN = 0, cur = -1, qKey = -1, drumKey = -1, arpIdx = 0, arpNote = -1, leadN = -1, joyWas = 0, joyMidi = 0, modeWas = -1, keyWas = -1, scaleWas = -1, liveGrp = 0, seqPos = -1, sel = 0, lastCount = -1; uint32_t keyBits = 0, heldMap[3][4] {};

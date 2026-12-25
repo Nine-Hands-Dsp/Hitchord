@@ -70,7 +70,7 @@ bank('organ',[(f,P(f,r'Quiet_([A-G]#?-?\d)'),0) for f in G('Aerophones/Edge-blow
 C=glob.escape(SRC+'/VSCO-2-CE/Strings/'); ce=[(f,P(f,r'vib_([A-G]#?-?\d)'),0) for f in glob.glob(C+'Cello Section/susvib/*v1_1.wav')]; vi=[(f,P(f,r'[vV]ib_([A-G]#?-?\d)'),0) for f in glob.glob(C+'Violin Section/susVib/*v1.wav')]; va=[(f,P(f,r'vib_([A-G]#?-?\d)'),0) for f in glob.glob(C+'Viola Section/susvib/*v1_1.wav')]
 ce.sort(key=lambda t:t[1]); va.sort(key=lambda t:t[1]); vi.sort(key=lambda t:t[1])
 bank('str',ce[:8:2]+[t for t in va if t[1]>=50][1:2]+[t for t in vi if t[1]>=59][0::2],lp=(1.0,5,.8,.5))
-# Rhodes (version GM CC0 de son auteur) : boucles et decroissance du fichier d'origine rendues dans l'echantillon
+# Piano electrique a lamelles (version GM CC0 de son auteur) : boucles et decroissance du fichier d'origine rendues dans l'echantillon
 D=SRC+'/Discord-SFZ-GM-Bank/Discord GM/Melodic/'; Z=[]
 for l in open(D+'005-Electric Piano 1.sfz'):
     m=re.search(r'sample=(.*?\.wav) lokey=(\d+) hikey=(\d+) pitch_keycenter=(\d+) ampeg_hold=([\d.]+) ampeg_decay=([\d.]+)',l)
@@ -80,13 +80,13 @@ for l in open(D+'005-Electric Piano 1.sfz'):
     env=np.ones(n); t=np.arange(max(0,n-h)); env[h:]=10**(-100*t/d/20) if h<n else 1; y=y*env; k=int(.3*n); y[-k:]*=np.cos(np.linspace(0,np.pi/2,k))**1.5
     if r!=SR: g=gcd(r,SR); y=resample_poly(y,SR//g,r//g)
     y=onset(np.repeat(y[:,None],2,1)); Z.append((pitch(y,int(m[4])),int(m[2]),int(m[3]),y[:,:1]))
-for i,(r,lo,hi,y) in enumerate(Z): print('rhodes',round(r,2),lo,hi,round(len(y)/SR,1)); put('rhodes',i,y,r,0,0 if i==0 else lo,127 if i==len(Z)-1 else hi,q=.6)
+for i,(r,lo,hi,y) in enumerate(Z): print('tine',round(r,2),lo,hi,round(len(y)/SR,1)); put('tine',i,y,r,0,0 if i==0 else lo,127 if i==len(Z)-1 else hi,q=.6)
 # Piano jouet modelise (tools/make_toy.py) : une tige tous les deux demi-tons, accord d'origine garde a quelques cents
 import make_toy
 for bk,kd,ec,sd in(('toy','toy',.10,7),('toyold','old',.24,11),('mbox','box',.05,13)):
     gg=np.random.default_rng(sd); T=list(range(41,102,3 if kd=='box' else 2))
     for i,n in enumerate(T): st=T[1]-T[0]; y=make_toy.rod(n+float(np.clip(gg.normal(0,ec),-2*ec,2*ec)),100*sd+n,kd); m=int(.2*len(y)); y[-m:]*=np.linspace(1,0,m)[:,None]; put(bk,i,y,n,0,0 if i==0 else n-(st-1)//2,127 if i==len(T)-1 else n+st//2,q=.6)
-# Piano droit ancien (Francis Bacon, CC0) : le desaccord naturel entre les cordes est dans l'enregistrement ; l'ecart d'une note a l'autre est garde, limite a 7 cents
+# Piano droit ancien (CC0) : le desaccord naturel entre les cordes est dans l'enregistrement ; l'ecart d'une note a l'autre est garde, limite a 7 cents
 W=sorted([(nm(os.path.basename(f)),f) for f in glob.glob(SRC+'/oldpiano/samples/*.flac')]); W=[w for w in W if 28<=w[0]<=100]; D=[]
 for n,f in W: x=onset(load(f)); D.append((n,x,pitch(x,n)))
 med=np.median([p-n for n,_,p in D]); D=D[::2] if len(D)>40 else D

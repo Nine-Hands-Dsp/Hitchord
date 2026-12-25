@@ -170,4 +170,46 @@ private:
     float sr = 48000, st[8] {}, dcb[2] {}, sv[2][2] {}, damp[8] {}, cutS = 1, resS = 0.2f, wph = 0, fph = 0, cph = 0, lph = 0, tph = 0, trS = 1, rph = 0, delMix = 0, delT = 0, revMix = 0, crk = 0;
     int quiet = 1 << 20, lastRev = 0; Rng rng; float shP = 0, shL = 0, shH = 0; Line sh, dl[2], mod[4], wow[2], fdn[8], pre[2], apl[2][4];
 };
+
+//==============================================================================
+// Vocoder : la voix de l'entree du plugin sculpte l'accord tenu. 16 bandes de 100 Hz a 8 kHz, niveau d'entree
+// regle tout seul (jusqu'a +40 dB) (une voix douce ou forte donne le meme resultat), souffle pour les consonnes, formant decale.
+//==============================================================================
+struct Vocoder
+{
+    static constexpr int nb = 16;
+    struct Bp { float b0 = 0, b2 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        void set (float f, float q, float sr) { const float w = 6.2831853f * juce::jmin (f, sr * 0.45f) / sr, al = std::sin (w) / (2 * q), a0 = 1 + al; b0 = al / a0; b2 = -al / a0; a1 = -2 * std::cos (w) / a0; a2 = (1 - al) / a0; }
+        float run (float x) { const float y = b0 * x + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }
+        void clear() { x1 = x2 = y1 = y2 = 0; } };
+    Bp mod[nb], car[2][nb]; float env[nb] {}, fc[nb] {}, sr = 48000, form = -1, agc = 0, gate = 0, aA = 0, aR = 0, slow = 0, lim = 0, aL = 0; uint32_t seed = 0x1234567u; bool live = false;
+    void prepare (float s)
+    {
+        sr = s; form = -1; for (int i = 0; i < nb; ++i) { fc[i] = 100.0f * std::pow (80.0f, (float) i / (float) (nb - 1)); mod[i].set (fc[i], 5.5f, sr); env[i] = 0; mod[i].clear(); }
+        aA = 1 - std::exp (-1.0f / (0.0015f * sr)); aR = 1 - std::exp (-1.0f / (0.030f * sr)); slow = 1 - std::exp (-1.0f / (0.35f * sr)); agc = 0.0016f; gate = 0; live = false; lim = 0; aL = 1 - std::exp (-1.0f / (0.08f * sr));
+    }
+    void idle() { if (! live) return; live = false; for (int i = 0; i < nb; ++i) { env[i] = 0; mod[i].clear(); car[0][i].clear(); car[1][i].clear(); } agc = 0.0016f; gate = 0; lim = 0; }
+    void process (float* l, float* r, const float* in, int m, float formant, float breath, float dry)
+    {
+        if (std::abs (formant - form) > 0.002f) { form = formant; const float sh = std::pow (2.0f, (formant - 0.5f) * 2.0f); for (int i = 0; i < nb; ++i) for (auto& c : car) c[i].set (fc[i] * sh, 5.5f, sr); }
+        live = true;
+        for (int j = 0; j < m; ++j)
+        {
+            float x = in != nullptr ? in[j] : 0.0f;
+            agc += (x * x - agc) * slow; const float rms = std::sqrt (agc + 1e-12f);            // entree ramenee vers -18 dBFS, jusqu'a +40 dB
+            const float tg = rms > 0.0006f ? 1.0f : 0.0f; gate += (tg - gate) * (tg > gate ? 0.01f : 0.0004f);
+            x *= juce::jmin (100.0f, 0.126f / juce::jmax (rms, 1e-4f)) * gate;
+            seed = seed * 1664525u + 1013904223u; const float nz = ((float) (seed >> 9) * (1.0f / 4194304.0f) - 1.0f) * breath * 0.18f;
+            const float cl = l[j], cr = r[j]; float ol = 0, orr = 0;
+            for (int i = 0; i < nb; ++i)
+            {
+                const float v = std::abs (mod[i].run (x)); env[i] += (v - env[i]) * (v > env[i] ? aA : aR);
+                const float n = i >= 10 ? nz : 0.0f, g = env[i] * (1.0f + 0.06f * (float) i);       // un peu plus de presence vers l'aigu
+                ol += car[0][i].run (cl + n) * g; orr += car[1][i].run (cr + n) * g;
+            }
+            ol *= 22.0f; orr *= 22.0f; const float p = juce::jmax (std::abs (ol), std::abs (orr)); lim = p > lim ? p : lim + (p - lim) * aL; const float lg = lim > 0.4f ? 0.4f / lim : 1.0f;       // consonnes : pas de crete
+            l[j] = ol * lg + cl * dry; r[j] = orr * lg + cr * dry;
+        }
+    }
+};
 } // namespace hc

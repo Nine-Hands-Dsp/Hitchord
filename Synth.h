@@ -88,7 +88,7 @@ inline const std::vector<Patch>& patches()
         { auto& q = add (n, c, MS); int i = 0; for (auto& y : l) q.lay[i++] = { y.b, y.g, y.st, y.cents, y.in, y.hz, y.dep, y.ph }; q.a = a; q.d = d; q.s = s; q.r = r; q.gain = gain; return q; };
         ms ("Concert Grand","KEYS",{ { bGrand, 1, 0 } }, 0.001f, 1, 1, 0.28f, 1.378f).velCut = 1.2f;
         { auto& q = ms ("Felt Piano","KEYS",{ { bFelt, 1, 0 } }, 0.004f, 1, 1, 0.45f, 1.534f); q.cut = 2300; q.track = 0.5f; q.velCut = 1.4f; }
-        { auto& q = ms ("Suitcase EP","KEYS",{ { bRhodes, 1, 0 } }, 0.001f, 1, 1, 0.25f, 1.077f); q.cut = 7000; q.velCut = 1.5f; q.trem = 0.22f; q.tremHz = 4.2f; q.autoPan = true; }
+        { auto& q = ms ("Suitcase EP","KEYS",{ { bTine, 1, 0 } }, 0.001f, 1, 1, 0.25f, 1.077f); q.cut = 7000; q.velCut = 1.5f; q.trem = 0.22f; q.tremHz = 4.2f; q.autoPan = true; }
         ms ("FM Crystal EP","KEYS",{ { bTx, 1, 0 } }, 0.001f, 1, 1, 0.3f, 1.161f).velCut = 1.0f;
         ms ("Hand Chimes","MALLET",{ { bChime, 1, 0 } }, 0.001f, 1, 1, 1.4f, 1.339f).velCut = 1.0f;
         { auto& q = ms ("String Section","PAD",{ { bStr, 1, 0 }, { bEns, 0.35f, 0, 4, 0.3f } }, 0.16f, 1, 1, 0.7f, 0.805f); q.cut = 7500; q.velCut = 1.2f; }
@@ -103,7 +103,7 @@ inline const std::vector<Patch>& patches()
         { auto& q = ms ("Night Voices","AMBIENT",{ { bOoh, 1, 0 }, { bOoh, 0.5f, -12, 6, 0.8f }, { bFzGlass, 0.3f, 12, 0, 2, 0.06f, 0.9f } }, 1.0f, 1, 1, 3.2f, 0.475f); q.cut = 3200; }
         { auto& q = ms ("Frozen Grand","AMBIENT",{ { bFzGrand, 1, 0 }, { bFzGrand, 0.4f, 12, 0, 1.5f, 0.09f, 0.8f } }, 0.8f, 1, 1, 3.5f, 0.644f); q.cut = 5200; q.mvHz = 0.07f; q.mvOct = 0.6f; }
         { auto& q = ms ("Felt and Fog","AMBIENT",{ { bFelt, 1, 0 }, { bFzFelt, 0.5f, 0, 0, 2.0f, 0.1f, 0.4f }, { bAir, 0.16f, 12, 0, 3.0f } }, 0.004f, 1, 1, 2.2f, 1.154f); q.cut = 3000; q.velCut = 1.0f; }
-        { auto& q = ms ("Tine Cloud","AMBIENT",{ { bRhodes, 1, 0 }, { bFzRhodes, 0.5f, 0, 0, 1.2f, 0.12f, 0.5f }, { bSilk, 0.12f, 12, 0, 2.5f } }, 0.002f, 1, 1, 2.0f, 0.949f); q.cut = 5000; q.velCut = 1.0f; q.trem = 0.2f; q.tremHz = 3.1f; q.autoPan = true; }
+        { auto& q = ms ("Tine Cloud","AMBIENT",{ { bTine, 1, 0 }, { bFzTine, 0.5f, 0, 0, 1.2f, 0.12f, 0.5f }, { bSilk, 0.12f, 12, 0, 2.5f } }, 0.002f, 1, 1, 2.0f, 0.949f); q.cut = 5000; q.velCut = 1.0f; q.trem = 0.2f; q.tremHz = 3.1f; q.autoPan = true; }
         { auto& q = ms ("Cathedral","AMBIENT",{ { bPipes, 1, 0 }, { bOrgan, 0.5f, 12, 0, 0.6f }, { bAah, 0.35f, 0, 0, 1.5f, 0.07f, 0.6f } }, 0.3f, 1, 1, 2.8f, 0.548f); q.cut = 5200; q.mvHz = 0.05f; q.mvOct = 0.4f; }
         { auto& q = ms ("Northern Strings","AMBIENT",{ { bFzStr, 1, 0 }, { bEns, 0.6f, 0, 5, 0.6f, 0.08f, 0.5f }, { bEns, 0.28f, 12, -5, 2, 0.06f, 0.8f, 0.5f } }, 0.8f, 1, 1, 2.8f, 0.586f); q.cut = 3600; q.mvHz = 0.06f; q.mvOct = 0.7f; }
         { auto& q = ms ("Deep Orbit","AMBIENT",{ { bDeep, 1, 0 }, { bFifth, 0.5f, 0, 0, 1.2f, 0.07f, 0.8f }, { bMetal, 0.14f, 12, 0, 3, 0.09f, 1.0f, 0.3f } }, 0.9f, 2, 1, 3.6f, 0.541f); q.cut = 900; q.track = 0.6f; q.res = 0.3f; q.mvHz = 0.045f; q.mvOct = 1.3f; }

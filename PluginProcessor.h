@@ -53,7 +53,10 @@ public:
     bool writeMidi (const juce::File&, int track) const;                    // -1 = toutes les pistes
     bool writeSeqMidi (const juce::File&) const;
     bool writeRecentMidi (const juce::File&) const;                         // 8 dernieres mesures jouees
-    std::shared_ptr<const hc::Sample> sampleView;                           // forme d'onde affichee
+    std::shared_ptr<const hc::Sample> sampleView;
+    void touched() { uiTouched = true; }                                    // l'interface vient de changer quelque chose
+    bool undo(); bool redo(); bool canUndo() const { return ! undoList.empty(); } bool canRedo() const { return ! redoList.empty(); }
+    void randomFx();                           // forme d'onde affichee
     bool sideActive() const { return sideOn.load(); }
 
     static juce::AudioProcessorValueTreeState::ParameterLayout layout();
@@ -64,7 +67,12 @@ private:
     void applySet (const juce::String&);
     juce::ValueTree dataTree() const; void restoreData (const juce::ValueTree&);
     void analyseSample();
-    struct P { std::atomic<float>* p[80] {}; } raw; hc::Cfg readCfg (double hostBpm) const;
+    void processChunk (juce::AudioBuffer<float>&, juce::MidiBuffer&, double bpm, bool playing, double ppq);
+    static constexpr int maxChunk = 4096; std::array<float, maxChunk> sideMem {}; juce::MidiBuffer chunkMidi, chunkMidiOut;
+    // annuler / retablir : photos des reglages prises quand l'interface les a changes, au repos depuis 0,5 s
+    std::vector<float> paramsNow() const; void applyParams (const std::vector<float>&); void undoTick();
+    std::vector<float> undoBase, undoLast; std::vector<std::vector<float>> undoList, redoList; juce::uint32 undoChanged = 0; std::atomic<bool> uiTouched { false }; int undoDiv = 0;
+    struct P { std::atomic<float>* p[96] {}; } raw; hc::Cfg readCfg (double hostBpm) const;
     int learnTarget = 0; std::atomic<int> pendingProgram { -1 }; bool programInit = false; std::atomic<bool> sideOn { false }; uint32_t morphChecked = 0;
     std::atomic<bool> djMorph { false };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HitchordProcessor)

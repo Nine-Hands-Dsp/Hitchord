@@ -25,9 +25,9 @@ struct Bank
     }
 };
 
-enum BankId { bGrand, bFelt, bRhodes, bTx, bChime, bGlass, bBow, bOrgan, bStr, bToy, bWorn, bToyOld, bBox, numSampled,
+enum BankId { bGrand, bFelt, bTine, bTx, bChime, bGlass, bBow, bOrgan, bStr, bToy, bWorn, bToyOld, bBox, numSampled,
               bWarm = numSampled, bSilk, bHollow, bAah, bOoh, bPipes, bMetal, bAir, bDeep, bEns, bFifth, bCrystal,
-              bFzGrand, bFzFelt, bFzRhodes, bFzGlass, bFzStr, bFzBow, numBanks };
+              bFzGrand, bFzFelt, bFzTine, bFzGlass, bFzStr, bFzBow, numBanks };
 
 class BankStore : private juce::Thread
 {
@@ -52,7 +52,7 @@ private:
 
     static Bank* sampled (int id)
     {
-        static const char* const names[numSampled] = { "grand","felt","rhodes","txep","chime","glass","bowvib","organ","str","toy","worn","toyold","mbox" };
+        static const char* const names[numSampled] = { "grand","felt","tine","txep","chime","glass","bowvib","organ","str","toy","worn","toyold","mbox" };
         auto* bk = new Bank; juce::OggVorbisAudioFormat fmt;
         for (auto& line : juce::StringArray::fromLines (juce::String::fromUTF8 (BinaryData::samples_txt, BinaryData::samples_txtSize)))
         {
@@ -123,7 +123,7 @@ private:
 
     Bank* freeze (int id)
     {
-        static const int src[] = { bGrand, bFelt, bRhodes, bGlass, bStr, bBow }; const int from = src[id - bFzGrand]; loadNow (from); const auto* in = get (from); auto* bk = new Bank; if (in == nullptr) return bk;
+        static const int src[] = { bGrand, bFelt, bTine, bGlass, bStr, bBow }; const int from = src[id - bFzGrand]; loadNow (from); const auto* in = get (from); auto* bk = new Bank; if (in == nullptr) return bk;
         for (auto& s : in->z)
         {
             if (s.vel != 0) continue; const int order = 17, N = 1 << order; const int st = juce::jmin (s.n / 4, (int) (s.rate * (s.b > 0 ? 0.9f : 0.12f))), len = juce::jmin (N, s.n - st); if (len < 4096) continue;

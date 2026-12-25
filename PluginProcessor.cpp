@@ -9,10 +9,10 @@ namespace
 {
 enum Id { iVolume, iSound, iKey, iScale, iOctave, iMode, iJoyMode, iLead, iSpread, iClear, iBass, iGlide, iEnv, iAttack, iRelease, iVoices, iStereo, iHuman, iStrum, iArpPat, iArpRate, iArpLayer, iRepRate, iStepRate,
           iSwing, iQuant, iBpm, iSync, iBeatOn, iStyle, iVar, iKit, iMetro, iLoopLen, iLeadSound, iMorph, iKbd, iSplit, iLine, iRev, iRevA, iDel, iDelA, iCho, iChoA, iFla, iFlaA, iDrv, iDrvA, iTap, iTapA, iTre, iTreA,
-          iLfo, iFilt, iCut, iRes, iL1, iL2, iL3, iL4, iL5, iL6, iM1, iM2, iM3, iM4, iM5, iM6, iPChord, iPBass, iPLead, iPDrum, numIds };
+          iLfo, iFilt, iCut, iRes, iL1, iL2, iL3, iL4, iL5, iL6, iM1, iM2, iM3, iM4, iM5, iM6, iPChord, iPBass, iPLead, iPDrum, iVocF, iVocB, iVocD, numIds };
 const char* const ids[numIds] = { "volume","sound","key","scale","octave","mode","joymode","vlead","spread","clearlow","bass","glide","env","attack","release","voices","stereo","human","strum","arppat","arprate","arplayer","reprate","steprate",
           "swing","quant","bpm","sync","beaton","style","variation","kit","metro","looplen","leadsound","morph","kbd","split","line","reverb","reverbamt","delay","delayamt","chorus","chorusamt","flanger","flangeramt","drive","driveamt","tape","tapeamt","tremolo","tremoloamt",
-          "vibrato","filter","cutoff","resonance","lvl1","lvl2","lvl3","lvl4","lvl5","lvl6","mute1","mute2","mute3","mute4","mute5","mute6","mixchords","mixbass","mixlead","mixdrums" };
+          "vibrato","filter","cutoff","resonance","lvl1","lvl2","lvl3","lvl4","lvl5","lvl6","mute1","mute2","mute3","mute4","mute5","mute6","mixchords","mixbass","mixlead","mixdrums","vocformant","vocbreath","vocdry" };
 template <size_t N> StringArray arr (const char* const (&a)[N]) { StringArray s; for (auto* x : a) s.add (x); return s; }
 }
 
@@ -48,13 +48,15 @@ AudioProcessorValueTreeState::ParameterLayout HitchordProcessor::layout()
     for (int i = 1; i <= 6; ++i) l.add (std::make_unique<AudioParameterFloat> (ParameterID { "lvl" + String (i), v }, "Track " + String (i) + " Level", NormalisableRange<float> (0, 1), 0.8f, AudioParameterFloatAttributes().withStringFromValueFunction ([] (float x, int) { return String (roundToInt (x * 100)) + " %"; })));
     for (int i = 1; i <= 6; ++i) l.add (std::make_unique<AudioParameterBool> (ParameterID { "mute" + String (i), v }, "Track " + String (i) + " Mute", false));
     pc ("mixchords", "Chords Level", 0.8f); pc ("mixbass", "Bass Level", 0.8f); pc ("mixlead", "Lead Level", 0.8f); pc ("mixdrums", "Drums Level", 0.8f);
+    l.add (std::make_unique<AudioParameterFloat> (ParameterID { "vocformant", v }, "Vocoder Formant", NormalisableRange<float> (0, 1), 0.5f, AudioParameterFloatAttributes().withStringFromValueFunction ([] (float x, int) { const int s = roundToInt ((x - 0.5f) * 24.0f); return (s > 0 ? "+" : "") + String (s) + " st"; })));
+    pc ("vocbreath", "Vocoder Breath", 0.3f); pc ("vocdry", "Vocoder Dry", 0.0f);
     return l;
 }
 
 hc::Cfg HitchordProcessor::readCfg (double hostBpm) const
 {
     auto f = [this] (int i) { return raw.p[i]->load (std::memory_order_relaxed); }; auto n = [&] (int i) { return (int) (f (i) + 0.5f); }; auto b = [&] (int i) { return f (i) >= 0.5f; };
-    hc::Cfg c; c.volume = f (iVolume) * f (iVolume) * 1.78f; c.sound = n (iSound); c.key = n (iKey); c.scale = n (iScale); c.octave = n (iOctave) - 2; c.mode = n (iMode); c.joyMode = n (iJoyMode); c.lead = b (iLead); c.spread = n (iSpread); c.clearLow = b (iClear); c.bass = n (iBass); c.glide = n (iGlide); c.env = n (iEnv);
+    hc::Cfg c; c.volume = f (iVolume) * f (iVolume) * 1.78f; c.sound = n (iSound); c.key = n (iKey); c.scale = n (iScale); c.octave = n (iOctave) - 2; c.mode = n (iMode); if (c.mode == hc::mVocoder) { c.mode = hc::mPlay; c.voc = true; } c.vocForm = f (iVocF); c.vocBreath = f (iVocB); c.vocDry = f (iVocD); c.joyMode = n (iJoyMode); c.lead = b (iLead); c.spread = n (iSpread); c.clearLow = b (iClear); c.bass = n (iBass); c.glide = n (iGlide); c.env = n (iEnv);
     c.attack = f (iAttack); c.release = f (iRelease); c.voices = n (iVoices); c.stereo = b (iStereo); c.human = f (iHuman); c.strum = f (iStrum); c.arpPat = n (iArpPat); c.arpRate = n (iArpRate); c.arpLayer = n (iArpLayer); c.repRate = n (iRepRate); c.stepRate = n (iStepRate); c.swing = f (iSwing); c.quant = n (iQuant);
     c.sync = b (iSync); c.bpm = c.sync && hostBpm > 20 ? (float) hostBpm : f (iBpm); c.beatOn = b (iBeatOn); c.style = n (iStyle); c.var = n (iVar); c.kit = n (iKit); c.metro = b (iMetro); c.loopLen = n (iLoopLen); c.leadSound = n (iLeadSound); c.morph = f (iMorph); c.kbd = n (iKbd); c.split = n (iSplit); c.line = b (iLine); c.lfo = n (iLfo);
     auto& x = c.fx; x.rev = n (iRev); x.revA = f (iRevA); x.del = n (iDel); x.delA = f (iDelA); x.cho = n (iCho); x.choA = f (iChoA); x.fla = n (iFla); x.flaA = f (iFlaA); x.drv = n (iDrv); x.drvA = f (iDrvA); x.tap = n (iTap); x.tapA = f (iTapA); x.tre = n (iTre); x.treA = f (iTreA); x.filt = b (iFilt); x.cut = f (iCut); x.res = f (iRes); x.bpm = c.bpm;
@@ -154,7 +156,7 @@ HitchordProcessor::HitchordProcessor()
 }
 HitchordProcessor::~HitchordProcessor() { stopTimer(); }
 
-void HitchordProcessor::prepareToPlay (double sr, int) { engine.prepare (sr); for (int i : { (int) iSound, (int) iLeadSound }) { const int s = roundToInt (raw.p[i]->load()) - (i == iLeadSound ? 1 : 0); if (isPositiveAndBelow (s, hc::numFactorySounds)) for (auto& y : hc::patches()[(size_t) s].lay) if (y.bank >= 0) engine.banks->want (y.bank); } }
+void HitchordProcessor::prepareToPlay (double sr, int) { chunkMidi.ensureSize (8192); chunkMidiOut.ensureSize (8192); engine.prepare (sr); for (int i : { (int) iSound, (int) iLeadSound }) { const int s = roundToInt (raw.p[i]->load()) - (i == iLeadSound ? 1 : 0); if (isPositiveAndBelow (s, hc::numFactorySounds)) for (auto& y : hc::patches()[(size_t) s].lay) if (y.bank >= 0) engine.banks->want (y.bank); } }
 bool HitchordProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 {
     if (l.getMainOutputChannelSet() != AudioChannelSet::stereo()) return false;
@@ -169,8 +171,23 @@ void HitchordProcessor::processBlock (AudioBuffer<float>& buf, MidiBuffer& midi)
     double bpm = 0, ppq = 0; bool playing = false;
     if (auto* ph = getPlayHead()) if (auto pos = ph->getPosition()) { bpm = pos->getBpm().orFallback (0); playing = pos->getIsPlaying(); if (auto q = pos->getPpqPosition()) ppq = *q; else playing = false; }
     for (const auto m : midi) if (m.getMessage().isProgramChange()) pendingProgram = m.getMessage().getProgramChangeNumber();
-    static constexpr int maxN = 8192; if (n > maxN) { buf.clear(); return; }
-    const float* side = nullptr; float sideBuf[maxN];
+    if (n > maxChunk)                                                       // tres gros blocs (rendu hors ligne) : traites par morceaux
+    {
+        chunkMidiOut.clear();
+        for (int s = 0; s < n; s += maxChunk)
+        {
+            const int len = jmin (maxChunk, n - s); chunkMidi.clear(); for (const auto m : midi) if (m.samplePosition >= s && m.samplePosition < s + len) chunkMidi.addEvent (m.getMessage(), m.samplePosition - s);
+            AudioBuffer<float> part (buf.getArrayOfWritePointers(), buf.getNumChannels(), s, len); processChunk (part, chunkMidi, bpm, playing, ppq + (bpm > 0 ? (double) s / getSampleRate() * bpm / 60.0 : 0.0));
+            for (const auto m : chunkMidi) chunkMidiOut.addEvent (m.getMessage(), m.samplePosition + s);
+        }
+        midi.swapWith (chunkMidiOut); return;
+    }
+    processChunk (buf, midi, bpm, playing, ppq);
+}
+
+void HitchordProcessor::processChunk (AudioBuffer<float>& buf, MidiBuffer& midi, double bpm, bool playing, double ppq)
+{
+    const int n = buf.getNumSamples(); const float* side = nullptr; float* sideBuf = sideMem.data();
     if (getBusCount (true) > 0 && getBus (true, 0)->isEnabled())
     {
         auto in = getBusBuffer (buf, true, 0); const int c = in.getNumChannels();
@@ -210,6 +227,7 @@ void HitchordProcessor::timerCallback()
     }
     if (auto* s = engine.sampleOld.exchange (nullptr)) delete s;
     if (engine.sampleState.load() == 2) analyseSample();
+    if (++undoDiv >= 6) { undoDiv = 0; undoTick(); }
 }
 
 // sample enregistre : silences coupes, hauteur detectee (autocorrelation), niveau normalise
@@ -249,6 +267,37 @@ bool HitchordProcessor::loadPreset (const File& f)
     for (auto* q : getParameters()) if (auto* r = dynamic_cast<RangedAudioParameter*> (q)) if (x->hasAttribute (r->paramID)) r->setValueNotifyingHost (r->convertTo0to1 ((float) x->getDoubleAttribute (r->paramID)));
     if (auto* d = x->getChildByName ("DATA")) { auto t = ValueTree::fromXml (*d); for (auto* k : { "cc", "note" }) t.removeProperty (k, nullptr); restoreData (t); }
     presetName = f.getFileNameWithoutExtension(); presetIdx = -1; ++presetSerial; return true;
+}
+
+// ------------------------------------------------------------------------------------------------ annuler / retablir
+std::vector<float> HitchordProcessor::paramsNow() const { std::vector<float> v; for (auto* q : getParameters()) v.push_back (q->getValue()); return v; }
+void HitchordProcessor::applyParams (const std::vector<float>& v)
+{
+    auto& ps = getParameters(); for (int i = 0; i < jmin ((int) v.size(), ps.size()); ++i) if (std::abs (ps[i]->getValue() - v[(size_t) i]) > 1e-6f) { ps[i]->beginChangeGesture(); ps[i]->setValueNotifyingHost (v[(size_t) i]); ps[i]->endChangeGesture(); }
+    undoBase = v; undoLast = v; uiTouched = false;
+}
+void HitchordProcessor::undoTick()
+{
+    auto now = paramsNow(); if (undoBase.size() != now.size()) { undoBase = now; undoLast = now; return; }
+    bool diff = false; for (size_t i = 0; i < now.size() && ! diff; ++i) diff = std::abs (now[i] - undoBase[i]) > 1e-6f;
+    if (! diff) { uiTouched = false; return; }
+    const uint32 t = Time::getMillisecondCounter(); if (undoLast != now) { undoLast = now; undoChanged = t; return; }
+    if (t - undoChanged < 500) return;
+    if (uiTouched.exchange (false)) { undoList.push_back (undoBase); if (undoList.size() > 64) undoList.erase (undoList.begin()); redoList.clear(); }
+    undoBase = now;                                                         // automation ou hote : suivi sans entree d'annulation
+}
+bool HitchordProcessor::undo() { undoChanged = 0; undoTick(); if (undoList.empty()) return false; redoList.push_back (paramsNow()); auto v = undoList.back(); undoList.pop_back(); applyParams (v); return true; }
+bool HitchordProcessor::redo() { if (redoList.empty()) return false; undoList.push_back (paramsNow()); auto v = redoList.back(); redoList.pop_back(); applyParams (v); return true; }
+
+// effets au hasard, dans des reglages qui restent musicaux
+void HitchordProcessor::randomFx()
+{
+    Random r; auto set = [this] (const char* id, float plain) { auto* q = apvts.getParameter (id); q->beginChangeGesture(); q->setValueNotifyingHost (q->convertTo0to1 (plain)); q->endChangeGesture(); };
+    auto pick = [&] (const char* id, const char* amt, float chance, int n, float lo, float hi) { set (id, r.nextFloat() < chance ? (float) (1 + r.nextInt (n - 1)) : 0.0f); if (amt) set (amt, lo + (hi - lo) * r.nextFloat()); };
+    pick ("reverb", "reverbamt", 0.8f, 9, 0.2f, 0.55f); pick ("delay", "delayamt", 0.4f, 6, 0.15f, 0.45f); pick ("chorus", "chorusamt", 0.4f, 5, 0.25f, 0.6f); pick ("flanger", "flangeramt", 0.15f, 5, 0.2f, 0.5f);
+    pick ("drive", "driveamt", 0.25f, 5, 0.15f, 0.5f); pick ("tape", "tapeamt", 0.35f, 4, 0.2f, 0.6f); pick ("tremolo", "tremoloamt", 0.12f, 6, 0.3f, 0.7f);
+    const bool f = r.nextFloat() < 0.25f; set ("filter", f ? 1.0f : 0.0f); if (f) { set ("cutoff", 0.5f + 0.4f * r.nextFloat()); set ("resonance", 0.1f + 0.4f * r.nextFloat()); }
+    uiTouched = true;
 }
 
 // ------------------------------------------------------------------------------------------------ MIDI Learn

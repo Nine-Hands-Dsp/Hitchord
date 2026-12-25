@@ -35,6 +35,18 @@ int main (int c, char** v)
     p.engine.keyLock[1] = 0; p.engine.post (hc::Cmd::loopClearAll); p.forgetAll(); p.loadFactory (0); run (p, .2);
     for (int d : { 9, 10 }) { p.engine.joy = d; key (p, 0, true); for (int i = 0; i < 12; ++i) ed->timerCallback(); snap (d == 9 ? "27_joy_5" : "28_joy_add9"); ck (p.engine.disp.type.load() == (d == 9 ? hc::Power : hc::Add9), "joystick : 5 et add9"); key (p, 0, false); } p.engine.joy = 0;
     { bool ok = true; for (int d = 1; d <= 10; ++d) { const float a = degreesToRadians (hc::joyAngle (d)); for (int q = 0; q <= 10; ++q) ok &= hc::joyDirAt (std::sin (a), std::cos (a), q) == d; ok &= ed->dirAt ({ L::jx + 220 * std::sin (a), L::jy - 220 * std::cos (a) }) == d; } for (int k = 0; k < 8; ++k) { const float a = (float) k * MathConstants<float>::pi / 4; ok &= hc::joyDirAt (std::sin (a), std::cos (a), 0, true) == k + 1; } ck (ok, "joystick : 10 positions atteignables, 8 directions d'un vrai joystick inchangees"); }
+    // annuler / retablir, effets au hasard, gros blocs, vocodeur
+    { HitchordProcessor q; q.prepareToPlay (48000, 512); auto tick = [&] { for (int i = 0; i < 6; ++i) q.timerCallback(); };
+      tick(); const float r0 = q.apvts.getParameter ("reverb")->getValue();
+      q.touched(); set (q, "reverb", 5); tick(); Thread::sleep (560); tick(); tick();
+      ck (q.canUndo(), "annuler disponible apres un reglage"); q.undo(); ck (std::abs (q.apvts.getParameter ("reverb")->getValue() - r0) < 1e-5f, "annuler remet le reglage"); ck (q.canRedo(), "retablir disponible");
+      q.redo(); ck (std::abs (q.apvts.getParameter ("reverb")->convertFrom0to1 (q.apvts.getParameter ("reverb")->getValue()) - 5) < 0.01f, "retablir refait le reglage");
+      set (q, "delay", 3); tick(); Thread::sleep (560); tick(); tick(); ck (q.undoList.size() == 1, "automation de l'hote : pas d'entree d'annulation");
+      int changed = 0; for (int i = 0; i < 20; ++i) { const float before = q.apvts.getParameter ("reverb")->getValue(); q.randomFx(); changed += q.apvts.getParameter ("reverb")->getValue() != before; } ck (changed > 5, "effets au hasard");
+      AudioBuffer<float> big (2, 20000); MidiBuffer mm; mm.addEvent (MidiMessage::noteOn (1, 60, (uint8) 100), 15000); q.processBlock (big, mm); AudioBuffer<float> big2 (2, 20000); MidiBuffer m2; q.processBlock (big2, m2);
+      ck (big2.getMagnitude (0, 20000) > 0.001f, "bloc de 20000 echantillons : son present (avant : silence)");
+      set (q, "mode", (float) hc::mVocoder); ck (q.readCfg (0).voc && q.readCfg (0).mode == hc::mPlay, "mode Vocoder joue comme Play"); }
+    set (p, "mode", (float) hc::mVocoder); ed->setPage (0); run (p, .1); snap ("29_vocoder"); ed->setPage (7); snap ("16_modes"); ed->setPage (8); ed->scroll = 5; snap ("17b_play_vocoder"); ed->setPage (5); ed->scroll = 6; snap ("14b_fx_random"); set (p, "mode", 0); ed->setPage (0); ed->scroll = 0;
     // skins
     p.engine.joy = 3; key (p, 0, true); for (auto& s : factorySkins()) { ed->applySkin (s.id); ed->renderNow(); for (int i = 0; i < 5; ++i) ed->timerCallback(); snap ((String ("30_skin_") + s.id).toRawUTF8()); } key (p, 0, false); p.engine.joy = 0; ed->applySkin ("ink"); ed->renderNow();
     // joystick : course continue (jamais plus d'un cran d'inclinaison ou de direction par image) et retour exact au centre

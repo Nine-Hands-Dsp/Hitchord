@@ -22,7 +22,7 @@ HitchordEditor::HitchordEditor (HitchordProcessor& p) : AudioProcessorEditor (p)
     lastVals.resize ((size_t) proc.getParameters().size()); for (size_t i = 0; i < lastVals.size(); ++i) lastVals[i] = proc.getParameters()[(int) i]->getValue(); lastPresetSerial = proc.presetSerial.load();
     const int h = sizeH[NineHandsWindow::openIndex (plug, sizeIdx(), numSizes)];
     limits.setFixedAspectRatio (L::W / L::H); limits.setSizeLimits (widthFor (sizeH[0]), sizeH[0], widthFor (1114), 1114); setConstrainer (&limits); setResizable (true, true); lock.setLimits (widthFor (sizeH[0]), sizeH[0], widthFor (1114), 1114);
-    setSize (widthFor (h), h); wheelPos = val ("volume"); startTimerHz (30);
+    setSize (widthFor (h), h); wheelPos = val ("volume"); startTimerHz (30); setWantsKeyboardFocus (true);
 }
 HitchordEditor::~HitchordEditor() { PopupMenu::dismissAllActiveMenus(); stopTimer(); if (uiKey >= 0) proc.engine.post (hc::Cmd::keyUp, uiKey); if (proc.learning()) proc.learn (0); setConstrainer (nullptr); }
 
@@ -144,12 +144,12 @@ void HitchordEditor::paint (Graphics& g)
 const std::vector<HitchordEditor::Row>& HitchordEditor::rows (int p) const
 {
     static const std::vector<Row> key { { "Key","key",nullptr }, { "Scale","scale",nullptr }, { "Octave","octave",nullptr }, { "Joystick","joymode",nullptr }, { "Bass","bass",nullptr } },
-        chords { { "Voicing","spread",nullptr }, { "Voice leading","vlead",nullptr }, { "Clear lows","clearlow",nullptr }, { "Chord notes","voices",nullptr }, { "Chord quantize","quant",nullptr }, { "Humanize",nullptr,"human" }, { "Glide","glide",nullptr }, { "Chord morph",nullptr,"morph" } },
-        setup { { "Tempo",nullptr,"bpm" }, { "Sync","sync",nullptr }, { "Keyboard","kbd",nullptr }, { "Split",nullptr,"split" }, { "Stereo","stereo",nullptr }, { "Line level","line",nullptr } },
-        fx { { "Reverb","reverb","reverbamt" }, { "Delay","delay","delayamt" }, { "Chorus","chorus","chorusamt" }, { "Flanger","flanger","flangeramt" }, { "Drive","drive","driveamt" }, { "Tape","tape","tapeamt" }, { "Tremolo","tremolo","tremoloamt" }, { "Vibrato","vibrato",nullptr }, { "Filter","filter","cutoff" }, { "Resonance",nullptr,"resonance" } },
-        shape { { "Envelope","env",nullptr }, { "Attack",nullptr,"attack" }, { "Release",nullptr,"release" }, { "Lead sound","leadsound",nullptr } },
-        play { { "Strum speed",nullptr,"strum" }, { "Arp pattern","arppat",nullptr }, { "Arp rate","arprate",nullptr }, { "Arp layer","arplayer",nullptr }, { "Repeat rate","reprate",nullptr }, { "Step rate","steprate",nullptr }, { "Swing",nullptr,"swing" } },
-        beats { { "Beat","beaton",nullptr }, { "Style","style",nullptr }, { "Variation","variation",nullptr }, { "Drum kit","kit",nullptr }, { "Swing",nullptr,"swing" }, { "Metronome","metro",nullptr } }, none;
+        chords { { "Voicing","spread",nullptr }, { "Voice Leading","vlead",nullptr }, { "Clear Lows","clearlow",nullptr }, { "Chord Notes","voices",nullptr }, { "Chord Quantize","quant",nullptr }, { "Humanize",nullptr,"human" }, { "Glide","glide",nullptr }, { "Chord Morph",nullptr,"morph" } },
+        setup { { "Tempo",nullptr,"bpm" }, { "Sync","sync",nullptr }, { "Keyboard","kbd",nullptr }, { "Split",nullptr,"split" }, { "Stereo","stereo",nullptr }, { "Line Level","line",nullptr } },
+        fx { { "Reverb","reverb","reverbamt" }, { "Delay","delay","delayamt" }, { "Chorus","chorus","chorusamt" }, { "Flanger","flanger","flangeramt" }, { "Drive","drive","driveamt" }, { "Tape","tape","tapeamt" }, { "Tremolo","tremolo","tremoloamt" }, { "Vibrato","vibrato",nullptr }, { "Filter","filter","cutoff" }, { "Resonance",nullptr,"resonance" }, { "Randomize",nullptr,nullptr } },
+        shape { { "Envelope","env",nullptr }, { "Attack",nullptr,"attack" }, { "Release",nullptr,"release" }, { "Lead Sound","leadsound",nullptr } },
+        play { { "Strum Speed",nullptr,"strum" }, { "Arp Pattern","arppat",nullptr }, { "Arp Rate","arprate",nullptr }, { "Arp Layer","arplayer",nullptr }, { "Repeat Rate","reprate",nullptr }, { "Step Rate","steprate",nullptr }, { "Swing",nullptr,"swing" }, { "Vocoder Formant",nullptr,"vocformant" }, { "Vocoder Breath",nullptr,"vocbreath" }, { "Vocoder Dry",nullptr,"vocdry" } },
+        beats { { "Beat","beaton",nullptr }, { "Style","style",nullptr }, { "Variation","variation",nullptr }, { "Drum Kit","kit",nullptr }, { "Swing",nullptr,"swing" }, { "Metronome","metro",nullptr } }, none;
     switch (p) { case pgKey: return key; case pgChords: return chords; case pgSetup: return setup; case pgFx: return fx; case pgShape: return shape; case pgPlay: return play; case pgBeats: return beats; default: return none; }
 }
 String HitchordEditor::chordText (int key, uint32_t s) const
@@ -168,6 +168,7 @@ void HitchordEditor::drawPill (Graphics& g)                                 // p
     const R r (44, 494, 1152, 80); g.setColour (cTile); g.fillRoundedRectangle (r, 40);
     for (int s : { -1, 1 }) { const float x = s < 0 ? r.getX() + 46 : r.getRight() - 46, y = r.getCentreY(); Path p; p.addTriangle (x + 11.0f * (float) s, y, x - 8.0f * (float) s, y - 15, x - 8.0f * (float) s, y + 15); g.setColour (r.contains (hover) && std::abs (hover.x - x) < 50 ? Colours::white : cGrey); g.fillPath (p); }
     if (statusText.isNotEmpty()) text (g, statusText, r.getCentreX(), r.getCentreY() + 17, 46, col[eLed], 2, 1, 960);        // les fleches restent affichees
+    else if ((int) val ("mode") == hc::mVocoder && ! proc.sideActive()) text (g, "ROUTE A VOICE TO THE PLUGIN INPUT", r.getCentreX(), r.getCentreY() + 17, 42, col[eLed], 1, 1, 960);
     else text (g, proc.presetName + (edited ? " *" : ""), r.getCentreX(), r.getCentreY() + 17, 46, col[eScreen], 1, 1, 960);
 }
 
@@ -206,7 +207,7 @@ void HitchordEditor::drawHome (Graphics& g)
         const int dg = jlimit (0, 6, d.degree.load()); String rn (rom[dg]); if (ty >= 0 && hc::isMinorish (ty)) rn = rn.toLowerCase(); text (g, rn, 1196, 164, 72, col[eLed], 2, 2);
         const int inv = proc.engine.keyInv[dg].load(); static const char* in[4] = { "ROOT","1ST INV","2ND INV","3RD INV" }; text (g, val ("vlead") > 0.5f ? "AUTO LEAD" : in[inv], 1196, 224, 42, cGrey, 1, 2);
     }
-    else { text (g, hc::modeNames[(int) val ("mode")], 40, 226, 130, col[eScreen], 2); text (g, "PRESS 1-7", 1196, 224, 42, cGrey, 1, 2); }
+    else { text (g, hc::modeNames[(int) val ("mode")], 40, 226, 130, col[eScreen], 2); const bool noIn = (int) val ("mode") == hc::mVocoder && ! proc.sideActive(); text (g, noIn ? "ROUTE A VOICE TO THE INPUT" : "PRESS 1-7", 1196, 224, 42, noIn ? col[eLed] : cGrey, 1, 2, 620); }
     // clavier : do1 a si5
     uint32_t n[4]; for (int i = 0; i < 4; ++i) n[i] = d.notes[i].load(); const float w = 1152.0f / 35.0f; static const int wh_[7] = { 0, 2, 4, 5, 7, 9, 11 }; auto on = [&] (int m) { return d.keys.load() != 0 && (n[m >> 5] >> (m & 31) & 1); };
     for (int i = 0; i < 35; ++i) { const int m = 24 + 12 * (i / 7) + wh_[i % 7]; g.setColour (on (m) ? col[eLed] : Colour (0xffd9d0bf)); g.fillRoundedRectangle (44.0f + (float) i * w, 288, w - 4, 96, 4); }
@@ -254,6 +255,7 @@ void HitchordEditor::drawRows (Graphics& g)
     {
         const auto& r = rs[(size_t) (v + scroll)]; const float y = 102.0f + (float) v * 94.0f; const R b (34, y, 1162, 88); const bool sel = v + scroll == rowSel, hot = b.contains (hover); if (hot || sel) { g.setColour (cTile.withAlpha (hot ? 1.0f : 0.6f)); g.fillRoundedRectangle (b, 14); }
         text (g, r.label, 56, y + 61, 50, col[eScreen], sel ? 2 : 1);
+        if (r.id == nullptr && r.amt == nullptr) { text (g, "PRESS", 1172, y + 61, 46, cGrey, 1, 2, 260); continue; }
         if (r.id != nullptr) { auto* q = par (r.id); const auto t = q->getCurrentValueAsText(); const bool off = t == "Off"; text (g, t, r.amt ? 820.0f : 1172.0f, y + 61, 50, off ? cGrey : col[eLed], off ? 1 : 2, 2, r.amt ? 390.0f : 640.0f); }
         if (r.amt != nullptr)
         {
@@ -347,7 +349,7 @@ void HitchordEditor::timerCallback()
     uint32_t ks = e.disp.keys.load() | (uiKey >= 0 ? 1u << uiKey : 0); for (int i = 0; i < 7; ++i) if (e.keyLock[i].load()) ks |= 1u << (8 + i); if (ks != lastKeys) { const auto ch = ks ^ lastKeys; lastKeys = ks; for (int i = 0; i < 7; ++i) if (ch >> i & 1 || ch >> (8 + i) & 1) ask (px (L::key (i).expanded (34))); repaintScreen(); }
     const uint32_t fn = uiFn >= 0 ? 1u << uiFn : 0; if (fn != lastFn) { const auto ch = fn ^ lastFn; lastFn = fn; for (int i = 0; i < 3; ++i) if (ch >> i & 1) ask (px (L::fn (i).expanded (20))); }
     // ecran : redessine seulement si ce qu'il montre change
-    String sig; sig << e.disp.serial.load() << "|" << (int) e.disp.run.load() << (int) e.disp.seqRun.load() << "|" << e.disp.step.load() << "|" << e.disp.sel.load() << "|" << e.seqCursor.load() << "|" << e.seqLen.load() << "|" << String (e.disp.bpm.load(), 1) << "|" << e.sampleState.load() << "|" << (proc.sampleView ? (int) proc.sampleView->data.size() : 0) << (int) proc.sideActive();
+    String sig; sig << (int) proc.sideActive() << e.disp.serial.load() << "|" << (int) e.disp.run.load() << (int) e.disp.seqRun.load() << "|" << e.disp.step.load() << "|" << e.disp.sel.load() << "|" << e.seqCursor.load() << "|" << e.seqLen.load() << "|" << String (e.disp.bpm.load(), 1) << "|" << e.sampleState.load() << "|" << (proc.sampleView ? (int) proc.sampleView->data.size() : 0) << (int) proc.sideActive();
     for (int i = 0; i < 6; ++i) { const int s = e.disp.tState[i].load(); sig << "|" << s; if (page == pgLoop) sig << ":" << roundToInt ((s == hc::tPlay ? 260.0f : 4.0f) * e.disp.tPos[i].load()) << ":" << (int64) e.disp.tMap[i].load() << ":" << proc.tracks[i].sound << ":" << proc.tracks[i].kit; }
     if (e.sampleState.load() == 1) sig << "r" << e.sampleN.load() / 3000; for (auto& s : e.seq) sig << (int) s.load(); if (sig != lastSig) { lastSig = sig; repaintScreen(); }
 }
@@ -366,7 +368,7 @@ void HitchordEditor::navigate (int d)
     if (page == pgSounds) { if (d == 1) stepSound (-2); if (d == 5) stepSound (2); if (d == 3) stepSound (1); if (d == 7) stepSound (-1); return; }
     if (page == pgModes) { if (d == 3 || d == 5) stepPar ("mode", d == 3 ? 1 : 4, true); if (d == 7 || d == 1) stepPar ("mode", d == 7 ? -1 : -4, true); return; }
     const auto& rs = rows (page); const int n = (int) rs.size(); if (n == 0) return; if (d == 1) rowSel = jmax (0, rowSel - 1); if (d == 5) rowSel = jmin (n - 1, rowSel + 1); if (rowSel < scroll) scroll = rowSel; if (rowSel > scroll + 4) scroll = rowSel - 4;
-    if (d == 3 || d == 7) { const auto& r = rs[(size_t) rowSel]; stepPar (r.id ? r.id : r.amt, d == 3 ? 1 : -1, true); } repaintScreen();
+    if (d == 3 || d == 7) { const auto& r = rs[(size_t) rowSel]; if (r.id == nullptr && r.amt == nullptr) { proc.randomFx(); status ("EFFECTS RANDOMIZED"); repaintScreen(); return; } stepPar (r.id ? r.id : r.amt, d == 3 ? 1 : -1, true); } repaintScreen();
 }
 void HitchordEditor::fnButton (int i)
 {
@@ -385,8 +387,16 @@ PopupMenu HitchordEditor::trackSounds (int t) const             // son d'une bou
 }
 int HitchordEditor::seqCell (P p) const { for (int i = 0; i < 16; ++i) if (cell (i).contains (p)) return i; return -1; }
 
+bool HitchordEditor::keyPressed (const KeyPress& k)
+{
+    const bool cmd = k.getModifiers().isCommandDown(); const int c = k.getKeyCode();
+    if (cmd && (c == 'Z' || c == 'z') && ! k.getModifiers().isShiftDown()) { status (proc.undo() ? "UNDO" : "NOTHING TO UNDO", 1.2f); return true; }
+    if (cmd && ((c == 'Z' || c == 'z') || c == 'Y' || c == 'y')) { status (proc.redo() ? "REDO" : "NOTHING TO REDO", 1.2f); return true; }
+    return false;
+}
 void HitchordEditor::mouseDown (const MouseEvent& e)
 {
+    proc.touched(); if (! hasKeyboardFocus (true)) grabKeyboardFocus();
     const auto f = toFace (e.position); dragMode = 0; dragWhat = -1; if (proc.learning() && ! e.mods.isPopupMenu()) { proc.learn (0); lastLearn = 0; status ("MIDI LEARN OFF", 1.2f); return; }
     const bool pop = e.mods.isPopupMenu(); const bool onStick = f.getDistanceFrom ({ L::jx, L::jy }) < L::jr + 20;
     for (int i = 0; i < 7; ++i) if (L::key (i).contains (f)) { if (pop) { keyMenu (i); return; } uiKey = i; dragMode = 1; proc.engine.post (hc::Cmd::keyDown, i, jlimit (0.45f, 1.0f, 0.55f + 0.45f * (f.y - L::key (i).getY()) / L::key (i).getHeight())); timerCallback(); return; }
@@ -432,7 +442,7 @@ void HitchordEditor::screenDown (P p, const MouseEvent& e)
         const int sel = eng.disp.sel.load(); for (int i = 0; i < 6; ++i) if (bottom (i, 6).contains (p)) { if (i == 0) { if (eng.disp.tState[sel].load() == hc::tPlay) stepPar ("mute" + String (sel + 1), 1); else eng.post (hc::Cmd::loopClick, sel); } if (i == 1) eng.post (hc::Cmd::transport); if (i == 2) { eng.post (hc::Cmd::capture); status ("CAPTURED"); } if (i == 3) choose ("looplen"); if (i == 4) eng.post (hc::Cmd::loopClear, sel); if (i == 5) { dragMode = 6; dragWhat = 102; } return; }
         return;
     }
-    const auto& rs = rows (page); const int v = (int) ((p.y - 102) / 94) + scroll; if (p.y < 102 || ! isPositiveAndBelow (v, (int) rs.size())) { if (pop) mainMenu(); return; } rowSel = v; repaintScreen(); const auto& r = rs[(size_t) v]; const bool amt = r.amt != nullptr && (r.id == nullptr || p.x > 840);
+    const auto& rs = rows (page); const int v = (int) ((p.y - 102) / 94) + scroll; if (p.y < 102 || ! isPositiveAndBelow (v, (int) rs.size())) { if (pop) mainMenu(); return; } rowSel = v; repaintScreen(); const auto& r = rs[(size_t) v]; if (r.id == nullptr && r.amt == nullptr) { if (! pop) { proc.randomFx(); status ("EFFECTS RANDOMIZED"); } return; } const bool amt = r.amt != nullptr && (r.id == nullptr || p.x > 840);
     if (pop) { auto* q = par (amt ? r.amt : r.id); learnMenu (hc::tgParam + q->getParameterIndex(), q->getName (40)); return; }
     if (amt) { dragId = r.amt; dragMode = 7; dragStart = par (dragId)->getValue(); par (dragId)->beginChangeGesture(); } else choose (r.id);
 }
@@ -467,11 +477,12 @@ void HitchordEditor::mouseMove (const MouseEvent& e)
 void HitchordEditor::mouseDoubleClick (const MouseEvent& e) { const auto f = toFace (e.position); if (e.mods.isPopupMenu()) return; if (L::wheel.contains (f)) { static const char* wid[4] = { "volume", "cutoff", "attack", "release" }; const char* id = wid[jlimit (0, 3, (int) proc.uiState.getProperty ("wheel", 0))]; setPar (id, par (id)->getDefaultValue()); } else if (L::screen.contains (f) && rows (page).size() > 0 && dragId.isNotEmpty() && toScreen (f).x > 840) setPar (dragId, par (dragId)->getDefaultValue()); }
 void HitchordEditor::mouseWheelMove (const MouseEvent& e, const MouseWheelDetails& w)
 {
+    proc.touched();
     const auto f = toFace (e.position), p = toScreen (f); const int d = w.deltaY > 0 ? 1 : -1; if (w.deltaY == 0) return;
     if (L::wheel.expanded (20).contains (f)) { static const char* wid[4] = { "volume", "cutoff", "attack", "release" }; const char* id = wid[jlimit (0, 3, (int) proc.uiState.getProperty ("wheel", 0))]; setPar (id, par (id)->getValue() + w.deltaY * 0.08f); return; }
     if (! L::screen.contains (f)) return; if (page == pgSounds) { scroll = jlimit (0, scrollMax(), scroll - d); repaintScreen(); return; }
     const auto& rs = rows (page); if (rs.empty()) { if (page == pgHome && p.y > 486) proc.stepPreset (-d); return; } const int v = (int) ((p.y - 102) / 94) + scroll;
-    if (p.x > 560 && isPositiveAndBelow (v, (int) rs.size())) { const auto& r = rs[(size_t) v]; stepPar (r.amt && (r.id == nullptr || p.x > 840) ? r.amt : r.id, d, false); } else { scroll = jlimit (0, jmax (0, (int) rs.size() - 5), scroll - d); repaintScreen(); }
+    if (p.x > 560 && isPositiveAndBelow (v, (int) rs.size()) && (rs[(size_t) v].id != nullptr || rs[(size_t) v].amt != nullptr)) { const auto& r = rs[(size_t) v]; stepPar (r.amt && (r.id == nullptr || p.x > 840) ? r.amt : r.id, d, false); } else { scroll = jlimit (0, jmax (0, (int) rs.size() - 5), scroll - d); repaintScreen(); }
 }
 void HitchordEditor::startMidiDrag (int w)
 {
@@ -513,7 +524,7 @@ void HitchordEditor::presetMenu()                                             //
 void HitchordEditor::mainMenu()
 {
     PopupMenu m, midi; NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoPedal, col[eLed], "Hitchord", "Chord Synthesizer  v" JucePlugin_VersionString);
-    NineHandsMenu::addItem (m, 1, "Load Preset...", NineHandsMenu::icoLoad); NineHandsMenu::addItem (m, 2, "Save Preset...", NineHandsMenu::icoSave); m.addSeparator(); int hs[numSizes]; for (int i = 0; i < numSizes; ++i) hs[i] = sizeH[i]; m.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (plug, numSizes, sizeNames, hs, getHeight())); m.addSubMenu ("Glow", NineHandsWindow::glowMenu (glow)); NineHandsMenu::addSubMenu (m, "Skin", skinMenu(), NineHandsMenu::icoGlow);
+    NineHandsMenu::addItem (m, 1, "Load Preset...", NineHandsMenu::icoLoad); NineHandsMenu::addItem (m, 2, "Save Preset...", NineHandsMenu::icoSave); m.addSeparator(); NineHandsMenu::addItem (m, 70, "Undo  (Ctrl+Z)", NineHandsMenu::icoNone, proc.canUndo()); NineHandsMenu::addItem (m, 71, "Redo  (Ctrl+Shift+Z)", NineHandsMenu::icoNone, proc.canRedo()); NineHandsMenu::addItem (m, 72, "Randomize Effects", NineHandsMenu::icoKnob); m.addSeparator(); int hs[numSizes]; for (int i = 0; i < numSizes; ++i) hs[i] = sizeH[i]; m.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (plug, numSizes, sizeNames, hs, getHeight())); m.addSubMenu ("Glow", NineHandsWindow::glowMenu (glow)); NineHandsMenu::addSubMenu (m, "Skin", skinMenu(), NineHandsMenu::icoGlow);
     const std::pair<int, const char*> tg[] = { { hc::tgSustain, "Sustain Pedal" }, { hc::tgCapture, "Capture" }, { hc::tgTransport, "Play / Pause Loops" } }; int id = 50; for (auto& [t, n] : tg) { const auto s = proc.mappingText (t); NineHandsMenu::addItem (midi, id++, "Learn: " + String (n) + (s.isEmpty() ? "" : "  (" + s + ")"), NineHandsMenu::icoMidi); }
     NineHandsMenu::addItem (midi, 53, "Learn: Chord Morph", NineHandsMenu::icoMidi); NineHandsMenu::addItem (midi, 54, "Learn: Filter Cutoff", NineHandsMenu::icoMidi); midi.addSeparator(); NineHandsMenu::addItem (midi, 60, "Clear All MIDI", NineHandsMenu::icoClear); NineHandsMenu::addItem (midi, 61, "Panic (All Notes Off)", NineHandsMenu::icoClear); NineHandsWindow::addProgramChangeInfo (midi); NineHandsMenu::addSubMenu (m, "MIDI", midi, NineHandsMenu::icoMidi);
     show (m, [this] (int r)
@@ -521,6 +532,7 @@ void HitchordEditor::mainMenu()
         if (handleSkin (r)) return; int inst = sizeIdx(); if (const int s = NineHandsWindow::handleSize (r, plug, numSizes, inst); s >= 0) { proc.uiSizeIdx = inst; applySize (s); return; } if (const int gl = NineHandsWindow::handleGlow (r, plug); gl > 0) { glow = gl; repaint(); return; }
         const auto dir = HitchordProcessor::userFolder().getChildFile ("Presets"); if (r == 1) { chooser = std::make_unique<FileChooser> ("Load preset", dir, "*.hitchord"); chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& c) { if (c.getResult().existsAsFile() && ! proc.loadPreset (c.getResult())) status ("UNREADABLE PRESET"); }); }
         if (r == 2) { dir.createDirectory(); chooser = std::make_unique<FileChooser> ("Save Preset", dir.getChildFile (proc.presetName + ".hitchord"), "*.hitchord"); chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& c) { auto f = c.getResult(); if (f != File()) status (proc.savePreset (NineHandsSettings::withExtension (f, "hitchord")) ? "PRESET SAVED" : "NOT SAVED"); }); }
+        if (r == 70) status (proc.undo() ? "UNDO" : "NOTHING TO UNDO", 1.2f); if (r == 71) status (proc.redo() ? "REDO" : "NOTHING TO REDO", 1.2f); if (r == 72) { proc.randomFx(); status ("EFFECTS RANDOMIZED"); }
         if (r >= 50 && r < 53) { const int t[3] = { hc::tgSustain, hc::tgCapture, hc::tgTransport }; handleLearn (8001, t[r - 50]); } if (r == 53) handleLearn (8001, hc::tgParam + par ("morph")->getParameterIndex()); if (r == 54) { setPar ("filter", 1); handleLearn (8001, hc::tgParam + par ("cutoff")->getParameterIndex()); } if (r == 60) proc.forgetAll(); if (r == 61) proc.engine.post (hc::Cmd::panic);
     });
 }
@@ -574,7 +586,7 @@ private:
     Rectangle<int> row (int i) const { return { 6, 10 + i * 35, 146, 31 }; }
     void select (int i) { sel = i; ignore = true; if (ed) pick.setCurrentColour (ed->colour (i), dontSendNotification); ignore = false; repaint(); }
     void changeListenerCallback (ChangeBroadcaster*) override { if (! ignore && ed != nullptr && pick.getCurrentColour().withAlpha (1.0f) != ed->colour (sel)) { ed->setColour (sel, pick.getCurrentColour()); repaint(); } }
-    Component::SafePointer<HitchordEditor> ed; Typeface::Ptr med; int sel = 0; bool ignore = false; struct Lnf : LookAndFeel_V4 { Typeface::Ptr med; Font getTextButtonFont (TextButton&, int) override { return Font (FontOptions (med).withHeight (14)); } } lnf; TextButton save { "Save skin..." }; ColourSelector pick { ColourSelector::showColourAtTop | ColourSelector::showSliders | ColourSelector::showColourspace | ColourSelector::editableColour };
+    Component::SafePointer<HitchordEditor> ed; Typeface::Ptr med; int sel = 0; bool ignore = false; struct Lnf : LookAndFeel_V4 { Typeface::Ptr med; Font getTextButtonFont (TextButton&, int) override { return Font (FontOptions (med).withHeight (14)); } } lnf; TextButton save { "Save Skin..." }; ColourSelector pick { ColourSelector::showColourAtTop | ColourSelector::showSliders | ColourSelector::showColourspace | ColourSelector::editableColour };
 };
 bool HitchordEditor::handleSkin (int r)
 {
