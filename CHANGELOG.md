@@ -1,5 +1,11 @@
 # Changelog Hitchord
 
+## 1.7.0 (25 déc. 2026)
+- La fenêtre s'ouvre tout de suite à la bonne taille : la taille par défaut choisie, jamais une autre avant.
+- Une taille changée dans une fenêtre (menu Plugin Size ou coin tiré à la souris) est gardée, à la taille exacte, et enregistrée avec le projet.
+- Default Size : une taille par défaut pour ce plugin (This Plugin) ou pour tous les plugins NINE HANDS | DSP (All My Plugins). Le dernier choix gagne : il s'applique à toutes les fenêtres, dans tous les projets.
+- Un preset rappelé ou une annulation ne change jamais la taille d'une fenêtre.
+
 ## 1.6.0 - 25 decembre 2026
 - Nouveau mode Vocoder : en tenant un accord, la voix envoyee dans l'entree du plugin fait parler ou chanter l'accord. Le niveau de la voix se regle tout seul.
 - Reglages du vocodeur dans la page PLAY : Vocoder Formant (-12 a +12 demi-tons), Vocoder Breath (consonnes plus ou moins presentes), Vocoder Dry (accord d'origine melange).

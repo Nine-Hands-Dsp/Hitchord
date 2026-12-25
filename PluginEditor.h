@@ -54,7 +54,7 @@ private:
     void status (const juce::String&, float seconds = 2.5f);
     // skins
     void loadSkinFromState(); void applySkin (const juce::String& id); static juce::File skinFolder(); bool saveSkin (const juce::File&); bool loadSkin (const juce::File&); static juce::String startupSkin(); static void setStartupSkin (const juce::String&);
-    void applySize (int idx); int sizeIdx() const { return proc.uiSizeIdx.load(); } juce::Rectangle<int> pillPx() const { return px (R (L::sx + 44 * L::sk, L::sy + 494 * L::sk, 1152 * L::sk, 80 * L::sk)); } void presetMenu(); void useSoftwareRenderer();
+    juce::Rectangle<int> pillPx() const { return px (R (L::sx + 44 * L::sk, L::sy + 494 * L::sk, 1152 * L::sk, 80 * L::sk)); } void presetMenu(); void useSoftwareRenderer();
 
     HitchordProcessor& proc; juce::SharedResourcePointer<Art> art; juce::Typeface::Ptr light, med, bold; NineHandsMenu::MenuLnf menuLnf; std::unique_ptr<juce::Drawable> logoW, logoB;
     std::array<juce::Colour, numElements> col; juce::String skinId; juce::Image up, dn, st, wh, cUp, cDn; float cacheScale = 0; int resizeSettle = 0, artSettle = 0, scaleTick = 0;

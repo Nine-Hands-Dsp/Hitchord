@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Engine.h"
+#include "NineHandsSize.h"
 
 struct FactoryPreset { const char* name; const char* tag; const char* set; };
 const std::vector<FactoryPreset>& factoryPresets();
@@ -33,7 +34,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     juce::ValueTree uiState { "UI" };                                       // skin, molette, joystick : enregistres avec le projet
-    std::atomic<int> uiSizeIdx { -1 };                                      // taille choisie au menu de cette instance (-1 = taille par defaut), pas enregistree avec le projet
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
     hc::Engine engine;
 
     // ---- presets

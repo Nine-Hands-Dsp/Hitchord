@@ -3,7 +3,7 @@
 using namespace juce;
 namespace
 {
-const char* const plug = "Hitchord"; constexpr int numSizes = 3; const char* const sizeNames[numSizes] = { "60 %", "75 %", "100 %" }; const int sizeH[numSizes] = { 495, 557, 743 };
+const char* const plug = "Hitchord"; constexpr int numSizes = 3; const int sizeH[numSizes] = { 495, 557, 743 };
 int widthFor (int h) { return roundToInt ((float) h * L::W / L::H); }
 Colour inkOn (Colour c) { return c.getPerceivedBrightness() > 0.52f ? Colour (0xff14161c) : Colour (0xfff5efe4); }
 const Colour cGrey (0xffa39b8c), cTile (0xff1f1c19), cLine (0xff4b463d);
@@ -20,13 +20,13 @@ HitchordEditor::HitchordEditor (HitchordProcessor& p) : AudioProcessorEditor (p)
     if (! proc.uiState.hasProperty ("skin")) { const auto s = startupSkin(); if (s.startsWith ("u:")) loadSkin (skinFolder().getChildFile (s.substring (2) + ".hitchordskin")); else proc.uiState.setProperty ("skin", s, nullptr); }
     loadSkinFromState(); rebuildArt();
     lastVals.resize ((size_t) proc.getParameters().size()); for (size_t i = 0; i < lastVals.size(); ++i) lastVals[i] = proc.getParameters()[(int) i]->getValue(); lastPresetSerial = proc.presetSerial.load();
-    const int h = sizeH[NineHandsWindow::openIndex (plug, sizeIdx(), numSizes)];
     limits.setFixedAspectRatio (L::W / L::H); limits.setSizeLimits (widthFor (sizeH[0]), sizeH[0], widthFor (1114), 1114); setConstrainer (&limits); setResizable (true, true); lock.setLimits (widthFor (sizeH[0]), sizeH[0], widthFor (1114), 1114);
-    setSize (widthFor (h), h); wheelPos = val ("volume"); startTimerHz (30); setWantsKeyboardFocus (true);
+    // taille de la fenetre : celle choisie pour elle (enregistree avec le projet), sinon la taille par defaut
+    sizeKeeper.open (*this, WigaWindowSize::file (plug), proc.ownSize, { { 60, sizeH[0] }, { 75, sizeH[1] }, { 100, sizeH[2] } }, 1114, [this] (int h) { setSize (widthFor (h), h); lock.enforce(); });
+    wheelPos = val ("volume"); startTimerHz (30); setWantsKeyboardFocus (true);
 }
 HitchordEditor::~HitchordEditor() { PopupMenu::dismissAllActiveMenus(); stopTimer(); if (uiKey >= 0) proc.engine.post (hc::Cmd::keyUp, uiKey); if (proc.learning()) proc.learn (0); setConstrainer (nullptr); }
 
-void HitchordEditor::applySize (int i) { const int h = sizeH[jlimit (0, numSizes - 1, i)]; setSize (widthFor (h), h); lock.enforce(); }
 void HitchordEditor::useSoftwareRenderer()
 {
    #if JUCE_WINDOWS
@@ -319,7 +319,7 @@ void HitchordEditor::drawLoop (Graphics& g)
 void HitchordEditor::status (const String& s, float sec) { statusText = s; statusUntil = Time::getMillisecondCounter() + (uint32) (sec * 1000); repaintScreen(); }
 void HitchordEditor::timerCallback()
 {
-    sizeKeeper.tick (*this, getHeight(), [this] { return sizeH[NineHandsWindow::openIndex (plug, sizeIdx(), numSizes)]; }, [this] (int h) { setSize (widthFor (h), h); lock.enforce(); });
+    sizeKeeper.tick();
     const auto now = Time::getMillisecondCounter(); auto& e = proc.engine;
     if (auto* p = getPeer(); p != lastPeer) { lastPeer = p; useSoftwareRenderer(); lock.track (*this); repaint(); }
     if (++scaleTick % 8 == 0) { lock.track (*this); if (std::abs (jmax (1.0f, Component::getApproximateScaleFactorForComponent (this)) - cacheScale) > 0.01f && resizeSettle == 0) resizeSettle = 1; }
@@ -524,12 +524,12 @@ void HitchordEditor::presetMenu()                                             //
 void HitchordEditor::mainMenu()
 {
     PopupMenu m, midi; NineHandsMenu::addHeader (m, menuLnf.f, NineHandsMenu::icoPedal, col[eLed], "Hitchord", "Chord Synthesizer  v" JucePlugin_VersionString);
-    NineHandsMenu::addItem (m, 1, "Load Preset...", NineHandsMenu::icoLoad); NineHandsMenu::addItem (m, 2, "Save Preset...", NineHandsMenu::icoSave); m.addSeparator(); NineHandsMenu::addItem (m, 70, "Undo  (Ctrl+Z)", NineHandsMenu::icoNone, proc.canUndo()); NineHandsMenu::addItem (m, 71, "Redo  (Ctrl+Shift+Z)", NineHandsMenu::icoNone, proc.canRedo()); NineHandsMenu::addItem (m, 72, "Randomize Effects", NineHandsMenu::icoKnob); m.addSeparator(); int hs[numSizes]; for (int i = 0; i < numSizes; ++i) hs[i] = sizeH[i]; m.addSubMenu ("Plugin Size", NineHandsWindow::sizeMenu (plug, numSizes, sizeNames, hs, getHeight())); m.addSubMenu ("Glow", NineHandsWindow::glowMenu (glow)); NineHandsMenu::addSubMenu (m, "Skin", skinMenu(), NineHandsMenu::icoGlow);
+    NineHandsMenu::addItem (m, 1, "Load Preset...", NineHandsMenu::icoLoad); NineHandsMenu::addItem (m, 2, "Save Preset...", NineHandsMenu::icoSave); m.addSeparator(); NineHandsMenu::addItem (m, 70, "Undo  (Ctrl+Z)", NineHandsMenu::icoNone, proc.canUndo()); NineHandsMenu::addItem (m, 71, "Redo  (Ctrl+Shift+Z)", NineHandsMenu::icoNone, proc.canRedo()); NineHandsMenu::addItem (m, 72, "Randomize Effects", NineHandsMenu::icoKnob); m.addSeparator(); m.addSubMenu ("Plugin Size", sizeKeeper.menu()); m.addSubMenu ("Glow", NineHandsWindow::glowMenu (glow)); NineHandsMenu::addSubMenu (m, "Skin", skinMenu(), NineHandsMenu::icoGlow);
     const std::pair<int, const char*> tg[] = { { hc::tgSustain, "Sustain Pedal" }, { hc::tgCapture, "Capture" }, { hc::tgTransport, "Play / Pause Loops" } }; int id = 50; for (auto& [t, n] : tg) { const auto s = proc.mappingText (t); NineHandsMenu::addItem (midi, id++, "Learn: " + String (n) + (s.isEmpty() ? "" : "  (" + s + ")"), NineHandsMenu::icoMidi); }
     NineHandsMenu::addItem (midi, 53, "Learn: Chord Morph", NineHandsMenu::icoMidi); NineHandsMenu::addItem (midi, 54, "Learn: Filter Cutoff", NineHandsMenu::icoMidi); midi.addSeparator(); NineHandsMenu::addItem (midi, 60, "Clear All MIDI", NineHandsMenu::icoClear); NineHandsMenu::addItem (midi, 61, "Panic (All Notes Off)", NineHandsMenu::icoClear); NineHandsWindow::addProgramChangeInfo (midi); NineHandsMenu::addSubMenu (m, "MIDI", midi, NineHandsMenu::icoMidi);
     show (m, [this] (int r)
     {
-        if (handleSkin (r)) return; int inst = sizeIdx(); if (const int s = NineHandsWindow::handleSize (r, plug, numSizes, inst); s >= 0) { proc.uiSizeIdx = inst; applySize (s); return; } if (const int gl = NineHandsWindow::handleGlow (r, plug); gl > 0) { glow = gl; repaint(); return; }
+        if (handleSkin (r)) return; if (sizeKeeper.handle (r)) return; if (const int gl = NineHandsWindow::handleGlow (r, plug); gl > 0) { glow = gl; repaint(); return; }
         const auto dir = HitchordProcessor::userFolder().getChildFile ("Presets"); if (r == 1) { chooser = std::make_unique<FileChooser> ("Load preset", dir, "*.hitchord"); chooser->launchAsync (FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles, [this] (const FileChooser& c) { if (c.getResult().existsAsFile() && ! proc.loadPreset (c.getResult())) status ("UNREADABLE PRESET"); }); }
         if (r == 2) { dir.createDirectory(); chooser = std::make_unique<FileChooser> ("Save Preset", dir.getChildFile (proc.presetName + ".hitchord"), "*.hitchord"); chooser->launchAsync (FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::warnAboutOverwriting, [this] (const FileChooser& c) { auto f = c.getResult(); if (f != File()) status (proc.savePreset (NineHandsSettings::withExtension (f, "hitchord")) ? "PRESET SAVED" : "NOT SAVED"); }); }
         if (r == 70) status (proc.undo() ? "UNDO" : "NOTHING TO UNDO", 1.2f); if (r == 71) status (proc.redo() ? "REDO" : "NOTHING TO REDO", 1.2f); if (r == 72) { proc.randomFx(); status ("EFFECTS RANDOMIZED"); }
