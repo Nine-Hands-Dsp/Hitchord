@@ -32,7 +32,8 @@ public:
     void setStateInformation (const void*, int) override;
 
     juce::AudioProcessorValueTreeState apvts;
-    juce::ValueTree uiState { "UI" };                                       // taille, skin : enregistres avec le projet
+    juce::ValueTree uiState { "UI" };                                       // skin, molette, joystick : enregistres avec le projet
+    std::atomic<int> uiSizeIdx { -1 };                                      // taille choisie au menu de cette instance (-1 = taille par defaut), pas enregistree avec le projet
     hc::Engine engine;
 
     // ---- presets

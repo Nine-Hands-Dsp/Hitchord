@@ -235,7 +235,7 @@ void HitchordProcessor::applySet (const String& set)
     { const auto& id = r->paramID; if (keep.contains (id)) continue; const float v = kv.containsKey (id) ? r->convertTo0to1 (kv[id].getFloatValue()) : id == "sound" ? 0.0f : r->getDefaultValue(); if (std::abs (r->getValue() - v) > 1e-6f) r->setValueNotifyingHost (v); }
 }
 void HitchordProcessor::loadFactory (int i) { if (! isPositiveAndBelow (i, getNumPrograms())) return; applySet (factoryPresets()[(size_t) i].set); presetIdx = i; presetName = factoryPresets()[(size_t) i].name; ++presetSerial; }
-void HitchordProcessor::stepPreset (int d) { const int n = getNumPrograms(); loadFactory ((jmax (0, presetIdx) + d + n) % n); }
+void HitchordProcessor::stepPreset (int d) { const int n = getNumPrograms(); loadFactory (presetIdx < 0 ? (d > 0 ? 0 : n - 1) : (presetIdx + d + n) % n); }
 File HitchordProcessor::userFolder() { return File::getSpecialLocation (File::userApplicationDataDirectory).getChildFile (nhd::folderName()).getChildFile ("Hitchord"); }
 bool HitchordProcessor::savePreset (const File& f)
 {
@@ -322,7 +322,7 @@ void HitchordProcessor::setStateInformation (const void* data, int size)
     for (auto* k : { "DATA", "UI" }) if (auto c = s.getChildWithName (k); c.isValid()) s.removeChild (c, nullptr);
     apvts.replaceState (s);
     for (auto c : s) if (c.hasType ("PARAM")) if (auto* q = apvts.getParameter (c["id"].toString())) { const float v = q->convertTo0to1 ((float) c["value"]); if (std::abs (q->getValue() - v) > 1e-6f) q->setValueNotifyingHost (v); }      // valeur exacte, meme si l'hote avait laisse une valeur intermediaire
-    if (u.isValid()) uiState.copyPropertiesFrom (u, nullptr); if (d.isValid()) restoreData (d); ++presetSerial;
+    if (u.isValid()) { u.removeProperty ("uiSize", nullptr); uiState.copyPropertiesFrom (u, nullptr); } if (d.isValid()) restoreData (d); ++presetSerial;
 }
 
 // ------------------------------------------------------------------------------------------------ export MIDI (glisser vers le DAW)

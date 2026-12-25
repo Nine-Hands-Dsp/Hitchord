@@ -49,16 +49,16 @@ private:
     float val (const char* id) const { return proc.val (id); } void setPar (const juce::String& id, float norm); void stepPar (const juce::String& id, int d, bool wrap = true);
     void fnButton (int i); void stickTo (int dir); int dirAt (P f) const; void navigate (int dir); void startMidiDrag (int what); juce::PopupMenu trackSounds (int t) const; void choose (const juce::String& id);
     // menus
-    void mainMenu(); void keyMenu (int); void stickMenu(); void wheelMenu(); void learnMenu (int target, const juce::String& name); juce::PopupMenu skinMenu(); bool handleSkin (int); void show (juce::PopupMenu&, std::function<void (int)>); void addLearn (juce::PopupMenu&, int target); bool handleLearn (int r, int target);
+    void mainMenu(); void keyMenu (int); void stickMenu(); void wheelMenu(); void learnMenu (int target, const juce::String& name); juce::PopupMenu skinMenu(); bool handleSkin (int); void show (juce::PopupMenu&, std::function<void (int)>, juce::Rectangle<int> bar = {}); void addLearn (juce::PopupMenu&, int target); bool handleLearn (int r, int target);
     void status (const juce::String&, float seconds = 2.5f);
     // skins
     void loadSkinFromState(); void applySkin (const juce::String& id); static juce::File skinFolder(); bool saveSkin (const juce::File&); bool loadSkin (const juce::File&); static juce::String startupSkin(); static void setStartupSkin (const juce::String&);
-    void applySize (int idx); int sizeIdx() const { return (int) proc.uiState.getProperty ("uiSize", -1); } void useSoftwareRenderer();
+    void applySize (int idx); int sizeIdx() const { return proc.uiSizeIdx.load(); } juce::Rectangle<int> pillPx() const { return px (R (L::sx + 44 * L::sk, L::sy + 494 * L::sk, 1152 * L::sk, 80 * L::sk)); } void presetMenu(); void useSoftwareRenderer();
 
     HitchordProcessor& proc; juce::SharedResourcePointer<Art> art; juce::Typeface::Ptr light, med, bold; NineHandsMenu::MenuLnf menuLnf; std::unique_ptr<juce::Drawable> logoW, logoB;
     std::array<juce::Colour, numElements> col; juce::String skinId; juce::Image up, dn, st, wh, cUp, cDn; float cacheScale = 0; int resizeSettle = 0, artSettle = 0, scaleTick = 0;
     int page = pgHome, scroll = 0, soundFam = 0, rowSel = 0, glow = 100, uiKey = -1, uiFn = -1, uiDir = 0, shownDir = 0, navTick = 0, dragMode = 0, dragRow = -1, dragWhat = -1; float stickX = 0, stickY = 0, wheelBlur = 0, dragStart = 0, wheelPos = 0; int stickFrame = 0; bool stickHeld = false, stickMoved = false; P hover, stickPos; juce::String dragId;
     juce::String statusText; juce::uint32 statusUntil = 0; bool edited = false; int lastPresetSerial = -1, lastSerial = -1, lastLearn = 0; std::vector<float> lastVals; uint32_t lastKeys = 0, lastFn = 0; juce::String lastSig;
-    NineHandsWindow::HostLock lock; void* lastPeer = nullptr; juce::uint32 askedAt = 0, lastRend = 0; bool pendingPaint = false; std::unique_ptr<juce::FileChooser> chooser; std::unique_ptr<juce::AlertWindow> nameBox; juce::ComponentBoundsConstrainer limits;
+    NineHandsWindow::HostLock lock; NineHandsWindow::SizeKeeper sizeKeeper; void* lastPeer = nullptr; juce::uint32 askedAt = 0, lastRend = 0; bool pendingPaint = false; std::unique_ptr<juce::FileChooser> chooser; std::unique_ptr<juce::AlertWindow> nameBox; juce::ComponentBoundsConstrainer limits;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HitchordEditor)
 };
