@@ -362,12 +362,12 @@ void HitchordProcessor::getStateInformation (MemoryBlock& mb)
 {
     auto s = apvts.copyState(); for (auto* k : { "DATA", "UI" }) if (auto c = s.getChildWithName (k); c.isValid()) s.removeChild (c, nullptr);
     auto d = dataTree(); d.setProperty ("tracks", 1, nullptr); s.appendChild (d, nullptr); s.appendChild (uiState.createCopy(), nullptr); s.setProperty ("preset", presetName, nullptr); s.setProperty ("presetIdx", presetIdx, nullptr);
-    if (auto x = s.createXml()) { ownSize.save (*x); copyXmlToBinary (*x, mb); }
+    if (auto x = s.createXml()) copyXmlToBinary (*x, mb);
 }
 void HitchordProcessor::setStateInformation (const void* data, int size)
 {
     auto x = getXmlFromBinary (data, size);
-    if (x != nullptr) ownSize.load (*x); if (x == nullptr) return; auto s = ValueTree::fromXml (*x); if (! s.hasType (apvts.state.getType())) return;
+    if (x == nullptr) return; auto s = ValueTree::fromXml (*x); if (! s.hasType (apvts.state.getType())) return;
     auto d = s.getChildWithName ("DATA").createCopy(), u = s.getChildWithName ("UI").createCopy(); presetName = s.getProperty ("preset", presetName).toString(); presetIdx = s.getProperty ("presetIdx", 0); programInit = true;
     for (auto* k : { "DATA", "UI" }) if (auto c = s.getChildWithName (k); c.isValid()) s.removeChild (c, nullptr);
     apvts.replaceState (s);

@@ -21,7 +21,7 @@ HitchordEditor::HitchordEditor (HitchordProcessor& p) : AudioProcessorEditor (p)
     loadSkinFromState(); rebuildArt();
     lastVals.resize ((size_t) proc.getParameters().size()); for (size_t i = 0; i < lastVals.size(); ++i) lastVals[i] = proc.getParameters()[(int) i]->getValue(); lastPresetSerial = proc.presetSerial.load();
     limits.setFixedAspectRatio (L::W / L::H); limits.setSizeLimits (widthFor (sizeH[0]), sizeH[0], widthFor (1114), 1114); setConstrainer (&limits); setResizable (true, true); lock.setLimits (widthFor (sizeH[0]), sizeH[0], widthFor (1114), 1114);
-    // taille de la fenetre : celle choisie pour elle (enregistree avec le projet), sinon la taille par defaut
+    // taille de la fenetre : celle choisie pour elle (le temps de la session), sinon la taille par defaut
     sizeKeeper.open (*this, WigaWindowSize::file (plug), proc.ownSize, { { 60, sizeH[0] }, { 75, sizeH[1] }, { 100, sizeH[2] } }, 1114, [this] (int h) { setSize (widthFor (h), h); lock.enforce(); });
     wheelPos = val ("volume"); startTimerHz (30); setWantsKeyboardFocus (true);
 }

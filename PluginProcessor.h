@@ -34,7 +34,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
     juce::ValueTree uiState { "UI" };                                       // skin, molette, joystick : enregistres avec le projet
-    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, enregistrée avec le projet
+    NineHandsSize::OwnSize ownSize;          // taille choisie pour cette fenêtre, le temps de la session
     hc::Engine engine;
 
     // ---- presets
